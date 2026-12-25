@@ -691,7 +691,7 @@
     </div>
 
     <!-- Player do YouTube oculto: só o áudio toca, o vídeo nunca aparece -->
-    <div class="yt-hidden" aria-hidden="true">
+    <div class="yt-hidden" id="yt-holder" aria-hidden="true">
       <div id="yt-player"></div>
     </div>
   </main>
@@ -977,18 +977,18 @@
       }
 
       /* ---------- Estado do player ---------- */
-      var player = null;          // instância do YT.Player
+      var player = null;          // instância atual do YT.Player (recriada a cada sintonia)
       var apiReady = false;       // API do YouTube carregada
-      var playerReady = false;    // player pronto para comandos
+      var playerReady = false;    // player atual pronto para comandos
+      var playerFailed = false;   // player atual não ficou pronto (play tenta de novo)
       var isPlaying = false;
-      var wantPlay = false;       // usuário apertou play antes de ficar pronto
+      var wantPlay = false;       // usuário apertou play antes da API carregar
       var desiredPlaying = false; // intenção do usuário (tocar ou pausar)
-      var pendingPause = false;   // pausar assim que a nova estação começar
-      var awaitingStation = false;// troca de estação ainda não confirmada
-      var stationLoadedOnce = false; // já houve a primeira sintonia (cue)
-      var shufflePending = false; // aplicar embaralhar quando a estação tocar
-      var pausedStatusOverride = null; // status a mostrar no PAUSED seguinte
-      var tuneGeneration = 0;     // invalida timers de sintonias anteriores
+      var awaitingStation = false;// estação nova ainda não confirmou (CUED/PLAYING)
+      var currentAutoplay = false;// autoplay com que o player atual nasceu
+      var shufflePending = false; // aplicar embaralhar quando a playlist carregar
+      var tuneGeneration = 0;     // identifica a sintonia; ignora eventos do player destruído
+      var creationTimer = null;   // vigia a criação do player novo
       var shuffleOn = !!CONFIG.embaralharAoIniciar;
       var loopOn = !!CONFIG.repetirAoIniciar;
       var volume = clamp(CONFIG.volumeInicial, 0, 100);
@@ -1020,45 +1020,73 @@
       }
 
       /* ---------- Sintonizar uma estação ---------- */
+      /* Troca de estação = player novo. Reaproveitar o player antigo
+         (loadPlaylist/cuePlaylist) falhava na troca pausada: os
+         metadados revertiam para a faixa anterior e o play tocava a
+         estação antiga. Por isso, a cada sintonia o player atual é
+         destruído (destroy) e um YT.Player novo nasce já configurado
+         com a estação nova — playlist via playerVars listType/list,
+         mix único via videoId — com autoplay conforme o estado
+         anterior: tocando continua tocando; pausado nasce pausado,
+         sem tocar sozinho. Volume, mudo, embaralhar e repetir são
+         reaplicados no player novo (onReady/PLAYING/CUED).
+         Cada player carrega o número da sintonia (tuneGeneration);
+         eventos de um player destruído são ignorados, então nenhum
+         refresh antigo sobrescreve título/autor/contador da nova. */
+      function paintStationPlaceholder() {
+        trackTitle.textContent = current.sub.estacao;
+        trackAuthor.textContent = current.genero.genero + " › " + current.sub.nome;
+        counter.textContent = current.sub.videoId ? "Mix contínuo" : "";
+      }
+
       function tuneStation(genero, sub) {
         var same = current.genero === genero && current.sub === sub;
         current = { genero: genero, sub: sub };
         openGenre = genero;
         paintTree();
-        if (same && playerReady) return; // já está nesta estação
-        consecutiveErrors = 0;
-        lastVideoId = "";
-        trackTitle.textContent = sub.estacao;
-        trackAuthor.textContent = genero.genero + " › " + sub.nome;
-        counter.textContent = sub.videoId ? "Mix contínuo" : "";
-        if (!playerReady) {
+        if (same && player && !playerFailed) return; // já está nesta estação
+        paintStationPlaceholder();
+        if (!apiReady) {
+          // A estação fica selecionada; quando a API chegar, o player
+          // já nasce nela, com autoplay se o usuário já pediu play
           setStatus("Estação selecionada — conectando ao player…");
           loadApi();
           return;
         }
-        loadCurrentStation(isPlaying || wantPlay || desiredPlaying);
+        createPlayerForCurrentStation(isPlaying || desiredPlaying || wantPlay);
       }
 
-      /* Carrega a estação atual no player oculto, preservando volume,
-         embaralhar, repetir e o estado play/pause.
-         ATENÇÃO: cuePlaylist/cueVideoById só funcionam na primeira
-         sintonia — depois que uma playlist já tocou/pausou, o player
-         ignora o cue e continua na estação anterior. Por isso, em toda
-         troca de estação usamos load* (que troca de verdade) e, se
-         estava pausado, registramos uma pausa pendente: assim que a
-         nova estação entrar em PLAYING, pausamos na hora. O player é
-         mutado durante esse instante para não vazar som de quem
-         estava pausado; o mudo temporário é desfeito logo após a pausa. */
-      function loadCurrentStation(autoplay) {
+      /* Destrói o player atual e limpa o contêiner: o YT.Player troca
+         a div#yt-player por um iframe, então cada player novo precisa
+         de uma div nova com esse id. */
+      function destroyCurrentPlayer() {
+        if (player) {
+          try { player.destroy(); } catch (e) { /* já destruído */ }
+        }
+        player = null;
+        playerReady = false;
+        var holder = document.getElementById("yt-holder");
+        holder.innerHTML = "";
+        var div = document.createElement("div");
+        div.id = "yt-player";
+        holder.appendChild(div);
+      }
+
+      /* Cria um player novo já sintonizado na estação atual */
+      function createPlayerForCurrentStation(autoplay) {
         var sub = current.sub;
-        var firstLoad = !stationLoadedOnce;
-        stationLoadedOnce = true;
         tuneGeneration++;
-        awaitingStation = true;
+        var generation = tuneGeneration;
         desiredPlaying = autoplay;
-        pendingPause = !firstLoad && !autoplay;
-        pausedStatusOverride = null;
+        currentAutoplay = autoplay;
+        wantPlay = false;
+        awaitingStation = true;
+        playerFailed = false;
         shufflePending = shuffleOn && !sub.videoId;
+        consecutiveErrors = 0;
+        lastVideoId = "";
+        setPlaying(false);
+        paintStationPlaceholder();
         // Zera o progresso para não exibir tempos da estação anterior
         seekInput.value = 0;
         paintRange(seekInput);
@@ -1066,19 +1094,64 @@
         timeTotal.textContent = "0:00";
         setStatus("Sintonizando " + current.genero.genero + " › " + sub.nome + "…");
         card.classList.add("is-loading");
-        if (pendingPause) player.mute(); // sem vazamento de som até pausar
+        btnPrev.disabled = true;
+        btnNext.disabled = true;
+        seekInput.disabled = true;
+
+        destroyCurrentPlayer();
+
+        var playerVars = {
+          autoplay: autoplay ? 1 : 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0
+        };
+        var config = {
+          width: "1",
+          height: "1",
+          // Host sem cookies de rastreamento (compatível com a API)
+          host: "https://www.youtube-nocookie.com",
+          playerVars: playerVars,
+          events: {
+            onReady: function (event) { onPlayerReady(generation, event.target, autoplay); },
+            onStateChange: function (event) { onStateChange(generation, event.target, event); },
+            onError: function (event) { onPlayerError(generation, event.target); }
+          }
+        };
         if (sub.videoId) {
-          // Vídeo único (mix longo): loop tratado no evento ENDED
-          if (autoplay || !firstLoad) player.loadVideoById(sub.videoId);
-          else player.cueVideoById(sub.videoId);
-        } else if (autoplay || !firstLoad) {
-          player.loadPlaylist({ listType: "playlist", list: sub.playlistId, index: 0, startSeconds: 0 });
+          // Mix único (vídeo longo): loop tratado no evento ENDED
+          config.videoId = sub.videoId;
         } else {
-          player.cuePlaylist({ listType: "playlist", list: sub.playlistId, index: 0, startSeconds: 0 });
+          playerVars.listType = "playlist";
+          playerVars.list = sub.playlistId;
         }
-        player.setLoop(loopOn);
-        player.setVolume(volume);
-        if (muted) player.mute();
+        player = new YT.Player("yt-player", config);
+
+        // Se o player novo não ficar pronto, avisa em vez de girar
+        // para sempre; apertar play recria o player (tentativa nova)
+        clearTimeout(creationTimer);
+        creationTimer = setTimeout(function () {
+          if (generation === tuneGeneration && !playerReady) {
+            playerFailed = true;
+            card.classList.remove("is-loading");
+            setStatus("Não foi possível carregar a estação. Aperte o play para tentar de novo ou escolha outro subgênero.");
+          }
+        }, 15000);
+      }
+
+      /* Reaplica volume, mudo e repetir no player (novo ou atual).
+         O embaralhar é reaplicado à parte, quando a playlist já
+         carregou (CUED/PLAYING), pois antes disso ele é ignorado. */
+      function applyPreferences(instance) {
+        try {
+          instance.setVolume(volume);
+          if (muted) instance.mute(); else instance.unMute();
+          instance.setLoop(loopOn);
+        } catch (e) { /* player ainda nascendo; reaplicado no próximo evento */ }
       }
 
       /* ---------- Carrega a YouTube IFrame Player API ---------- */
@@ -1091,7 +1164,7 @@
         document.head.appendChild(tag);
         // Se a API não responder, avisa em vez de girar para sempre
         apiTimer = setTimeout(function () {
-          if (!playerReady) {
+          if (!apiReady) {
             card.classList.remove("is-loading");
             setStatus("Não foi possível carregar o player. Verifique a conexão e aperte play para tentar de novo.");
             trackTitle.textContent = "Player indisponível no momento";
@@ -1101,157 +1174,150 @@
 
       /* A API chama esta função global quando termina de carregar */
       window.onYouTubeIframeAPIReady = function () {
+        if (apiReady) return; // script recarregado não recria o player
         apiReady = true;
-        createPlayer();
+        clearTimeout(apiTimer);
+        createPlayerForCurrentStation(desiredPlaying || wantPlay);
       };
 
-      function createPlayer() {
-        if (player) return;
-        player = new YT.Player("yt-player", {
-          width: "1",
-          height: "1",
-          // Host sem cookies de rastreamento (compatível com a API)
-          host: "https://www.youtube-nocookie.com",
-          playerVars: {
-            autoplay: 0,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            iv_load_policy: 3,
-            modestbranding: 1,
-            playsinline: 1,
-            rel: 0
-          },
-          events: {
-            onReady: onPlayerReady,
-            onStateChange: onStateChange,
-            onError: onPlayerError
-          }
-        });
-      }
-
-      function onPlayerReady() {
+      function onPlayerReady(generation, instance, autoplayUsed) {
+        if (generation !== tuneGeneration || instance !== player) return;
         playerReady = true;
-        clearTimeout(apiTimer);
-        player.setVolume(volume);
-        if (muted) player.mute();
+        playerFailed = false;
+        clearTimeout(creationTimer);
         btnPrev.disabled = false;
         btnNext.disabled = false;
         seekInput.disabled = false;
-        card.classList.remove("is-loading");
-        loadCurrentStation(wantPlay);
-        wantPlay = false;
-        if (trackTitle.textContent.indexOf("Carregando") === 0 ||
-            trackTitle.textContent.indexOf("Player indisponível") === 0) {
-          trackTitle.textContent = current.sub.estacao;
-          trackAuthor.textContent = current.genero.genero + " › " + current.sub.nome;
+        instance.setVolume(volume);
+        instance.setLoop(loopOn);
+        if (muted || (!desiredPlaying && autoplayUsed)) {
+          // Mudo do usuário, ou pausa pedida durante o carregamento:
+          // segura o som até a pausa assentar (PLAYING/PAUSED desfaz)
+          instance.mute();
+        } else {
+          instance.unMute();
         }
+        // Intenção mudou enquanto o player nascia: reconcilia agora.
+        // (Autoplay já ligado não precisa de playVideo; se o navegador
+        // bloquear, o CUED/PAUSED deixa a estação pronta para o play.)
+        if (desiredPlaying && !autoplayUsed) instance.playVideo();
+        else if (!desiredPlaying && autoplayUsed) instance.pauseVideo();
+        refreshTrackInfo(instance);
       }
 
-      function onStateChange(event) {
+      function onStateChange(generation, instance, event) {
+        if (generation !== tuneGeneration || instance !== player) return;
         var S = YT.PlayerState;
         if (event.data === S.PLAYING) {
           consecutiveErrors = 0;
+          var firstPlay = awaitingStation;
           awaitingStation = false;
-          // Reaplica as preferências na estação nova (volume/mudo/loop/
-          // embaralhar podem ser ignorados se mandados antes de carregar)
-          player.setLoop(loopOn);
-          player.setVolume(volume);
-          if (muted) player.mute();
-          // O embaralhar só pega depois que a playlist está tocando;
-          // aplica uma vez por sintonia para não reembaralhar a cada play
-          if (shufflePending && !current.sub.videoId) {
-            player.setShuffle(true);
-            shufflePending = false;
-          }
-          refreshTrackInfo();
-          if (pendingPause) {
-            // Trocou de estação pausado: a nova já carregou, pausa agora
-            // (título/autor/contador acima já são da estação nova)
-            pendingPause = false;
-            desiredPlaying = false;
-            player.pauseVideo();
+          card.classList.remove("is-loading");
+          if (firstPlay && !desiredPlaying) {
+            // Usuário pausou enquanto a estação carregava: pausa já
+            // (a troca pausada em si nem chega aqui — nasce autoplay=0)
+            instance.pauseVideo();
+            applyPreferences(instance);
             setPlaying(false);
-            pausedStatusOverride = "Estação pronta — aperte o play";
-            setStatus(pausedStatusOverride);
-            // Desfaz o mudo temporário depois que a pausa assentar e
-            // relê título/contador, que podem chegar com atraso
-            var generation = tuneGeneration;
-            setTimeout(function () {
-              if (generation === tuneGeneration && !muted && playerReady) player.unMute();
-              refreshTrackInfo();
-            }, 500);
-            setTimeout(refreshTrackInfo, 1800);
+            setStatus("Estação pronta — aperte o play");
           } else {
             desiredPlaying = true;
-            if (!muted) player.unMute();
+            applyPreferences(instance);
             setPlaying(true);
             setStatus("Tocando agora · " + current.genero.genero + " › " + current.sub.nome);
           }
+          // O embaralhar só pega com a playlist carregada; aplica uma
+          // vez por sintonia para não reembaralhar a cada play
+          if (shufflePending && !current.sub.videoId) {
+            instance.setShuffle(true);
+            shufflePending = false;
+          }
+          refreshTrackInfo(instance);
         } else if (event.data === S.PAUSED) {
+          awaitingStation = false;
+          desiredPlaying = false;
           setPlaying(false);
-          // PAUSED da estação anterior durante a troca não cancela a
-          // intenção de tocar a nova
-          if (!awaitingStation) desiredPlaying = false;
-          refreshTrackInfo();
-          setStatus(pausedStatusOverride || "Pausado");
-          pausedStatusOverride = null;
+          card.classList.remove("is-loading");
+          if (!muted) instance.unMute(); // desfaz mudo temporário, se houve
+          refreshTrackInfo(instance);
+          setStatus("Pausado");
         } else if (event.data === S.BUFFERING) {
           card.classList.add("is-loading");
           setStatus("Carregando faixa…");
         } else if (event.data === S.CUED) {
-          // Primeira sintonia engatilhada (ou autoplay bloqueado):
-          // estação carregada e pausada, aguardando o play
-          awaitingStation = false;
-          pendingPause = false;
-          desiredPlaying = false;
-          if (!muted) player.unMute();
-          player.setLoop(loopOn);
-          player.setVolume(volume);
-          card.classList.remove("is-loading");
-          refreshTrackInfo();
-          setStatus("Estação pronta — aperte o play");
+          // Estação nova engatilhada e pausada (troca pausada, primeira
+          // sintonia ou autoplay bloqueado pelo navegador)
+          applyPreferences(instance);
+          if (shufflePending && !current.sub.videoId) {
+            // Tenta embaralhar já no cue; o PLAYING reaplica p/ garantir
+            instance.setShuffle(true);
+          }
+          refreshTrackInfo(instance);
+          if (desiredPlaying && !currentAutoplay) {
+            // Play pedido enquanto carregava uma estação pausada
+            awaitingStation = true;
+            card.classList.add("is-loading");
+            setStatus("Carregando faixa…");
+            instance.playVideo();
+          } else {
+            awaitingStation = false;
+            desiredPlaying = false;
+            setPlaying(false);
+            card.classList.remove("is-loading");
+            setStatus("Estação pronta — aperte o play");
+          }
         } else if (event.data === S.ENDED) {
           if (current.sub.videoId && loopOn) {
             // Mix único em loop: recomeça do zero
-            player.seekTo(0, true);
-            player.playVideo();
+            instance.seekTo(0, true);
+            instance.playVideo();
             setStatus("Recomeçando o mix…");
           } else {
+            awaitingStation = false;
             desiredPlaying = false;
-            pendingPause = false;
             setPlaying(false);
+            card.classList.remove("is-loading");
             setStatus(loopOn ? "Recomeçando a estação…" : "Fim da estação");
           }
         }
-        if (event.data !== S.BUFFERING) card.classList.remove("is-loading");
+        // UNSTARTED: player novo ainda carregando; mantém "Sintonizando…"
       }
 
       /* Faixa indisponível/privada/bloqueada: pula sozinha para a próxima,
          com limite de pulos seguidos para não travar em loop infinito. */
-      function onPlayerError() {
+      function onPlayerError(generation, instance) {
+        if (generation !== tuneGeneration || instance !== player) return;
         if (current.sub.videoId) {
-          pendingPause = false;
+          awaitingStation = false;
           desiredPlaying = false;
-          if (!muted && playerReady) player.unMute();
           setPlaying(false);
           card.classList.remove("is-loading");
+          if (!muted) instance.unMute();
           setStatus("Esta estação está indisponível no momento. Escolha outro subgênero.");
           return;
         }
         consecutiveErrors++;
         if (consecutiveErrors > MAX_SKIPS) {
-          pendingPause = false;
+          awaitingStation = false;
           desiredPlaying = false;
-          if (!muted && playerReady) player.unMute();
           setPlaying(false);
           card.classList.remove("is-loading");
+          if (!muted) instance.unMute();
           setStatus("Várias faixas estão indisponíveis nesta estação. Tente outro subgênero.");
           return;
         }
         setStatus("Faixa indisponível — pulando para a próxima…");
+        if (!desiredPlaying) {
+          // Pausado, o pulo não pode vazar som nem começar a tocar:
+          // muta agora e o PLAYING seguinte pausa na hora
+          awaitingStation = true;
+          instance.mute();
+        }
         setTimeout(function () {
-          if (playerReady) player.nextVideo();
+          // Só pula se este player ainda for o da estação atual
+          if (generation === tuneGeneration && instance === player && playerReady) {
+            instance.nextVideo();
+          }
         }, 700);
       }
 
@@ -1265,21 +1331,23 @@
         }
       }
 
-      /* Título, autor, contador e Media Session a partir do player.
-         Durante a troca de estação o player ainda devolve os dados da
-         estação anterior, então não lê nada até ela confirmar (PLAYING
-         ou CUED) — é isso que impedia o título de ficar preso no antigo. */
-      function refreshTrackInfo() {
-        if (!playerReady || awaitingStation || !player.getVideoData) return;
-        var data = player.getVideoData() || {};
+      /* Título, autor, contador e Media Session a partir do player
+         atual. Como cada estação tem um player novo (o antigo foi
+         destruído) e eventos de sintonias anteriores são ignorados,
+         os metadados lidos aqui são sempre os da estação sintonizada
+         — nada da estação anterior pode sobrescrever a nova. */
+      function refreshTrackInfo(instance) {
+        var p = instance || player;
+        if (!p || p !== player || !playerReady || !p.getVideoData) return;
+        var data = p.getVideoData() || {};
         if (data.title) trackTitle.textContent = data.title;
         if (data.author) trackAuthor.textContent = data.author;
 
         if (current.sub.videoId) {
           counter.textContent = "Mix contínuo";
         } else {
-          var list = player.getPlaylist && player.getPlaylist();
-          var index = player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
+          var list = p.getPlaylist && p.getPlaylist();
+          var index = p.getPlaylistIndex ? p.getPlaylistIndex() : -1;
           counter.textContent = (list && list.length && index >= 0)
             ? "Faixa " + (index + 1) + " de " + list.length
             : "";
@@ -1307,25 +1375,22 @@
 
       /* ---------- Progresso (atualiza 2x por segundo) ---------- */
       setInterval(function () {
-        if (!playerReady || !player.getDuration) return;
-        if (awaitingStation) {
-          // Trocando de estação: tempos ainda são da anterior, não exibe
-          timeNow.textContent = "0:00";
-          timeTotal.textContent = "0:00";
-          if (!seeking) { seekInput.value = 0; paintRange(seekInput); }
-          return;
-        }
-        var duration = player.getDuration() || 0;
-        var currentTime = player.getCurrentTime ? player.getCurrentTime() : 0;
+        // Durante a troca o player novo ainda não está pronto e o
+        // antigo já foi destruído: nada para ler (tempos zerados na
+        // sintonia). Pronto, os tempos são sempre os da estação atual.
+        var p = player;
+        if (!playerReady || !p || !p.getDuration) return;
+        var duration = p.getDuration() || 0;
+        var currentTime = p.getCurrentTime ? p.getCurrentTime() : 0;
         timeNow.textContent = formatTime(currentTime);
         timeTotal.textContent = formatTime(duration);
         if (!seeking && duration > 0) {
           seekInput.value = Math.round((currentTime / duration) * 1000);
           paintRange(seekInput);
         }
-        // O título pode chegar um pouco depois do play (ou da pausa
-        // pendente); mantém em dia tocando ou pausado
-        refreshTrackInfo();
+        // O título pode chegar um pouco depois do cue/play; mantém
+        // em dia tocando ou pausado, sempre do player atual
+        refreshTrackInfo(p);
       }, 500);
 
       seekInput.addEventListener("pointerdown", function () { seeking = true; });
@@ -1345,30 +1410,40 @@
 
       /* ---------- Controles ---------- */
       function togglePlay() {
-        if (!playerReady) {
-          // Ainda carregando (ou falhou): registra a intenção e tenta de novo
+        if (!apiReady) {
+          // API ainda carregando (ou falhou): registra a intenção —
+          // o player já nasce tocando quando a API chegar — e retenta
           wantPlay = true;
           desiredPlaying = true;
           card.classList.add("is-loading");
           setStatus("Conectando ao player…");
           var old = document.getElementById("yt-api-script");
-          if (old && !apiReady) old.remove();
+          if (old) old.remove();
           loadApi();
           return;
         }
+        if (!player || playerFailed) {
+          // Sem player (ou ele não ficou pronto): recria já tocando
+          createPlayerForCurrentStation(true);
+          return;
+        }
+        if (!playerReady) {
+          // Trocando de estação: só registra a intenção; o player novo
+          // reconcilia no onReady/CUED/PLAYING (toca ou fica pausado)
+          desiredPlaying = !desiredPlaying;
+          setPlaying(false);
+          card.classList.add("is-loading");
+          setStatus(desiredPlaying
+            ? "Carregando faixa…"
+            : "Sintonizando " + current.genero.genero + " › " + current.sub.nome + "…");
+          return;
+        }
         if (isPlaying || desiredPlaying) {
-          // Pausar: se a estação nova ainda está carregando, o pauseVideo
-          // pode ser ignorado — a pausa pendente garante no PLAYING
           desiredPlaying = false;
-          if (!isPlaying || awaitingStation) pendingPause = true;
           player.pauseVideo();
           setPlaying(false);
         } else {
-          // Tocar: cancela qualquer pausa pendente da troca de estação
-          // e desfaz o mudo temporário dela
           desiredPlaying = true;
-          pendingPause = false;
-          pausedStatusOverride = null;
           if (!muted) player.unMute();
           player.playVideo();
         }
@@ -1388,6 +1463,8 @@
           player.seekTo(target, true);
           setStatus(direction > 0 ? "Pulando 10 min no mix…" : "Voltando 10 min no mix…");
         } else {
+          // Próxima/anterior toca a faixa escolhida, mesmo pausado
+          desiredPlaying = true;
           setStatus("Carregando faixa…");
           if (direction > 0) player.nextVideo();
           else player.previousVideo();
@@ -1399,8 +1476,9 @@
       btnShuffle.addEventListener("click", function () {
         shuffleOn = !shuffleOn;
         btnShuffle.setAttribute("aria-pressed", String(shuffleOn));
-        // Se a estação ainda está carregando, reaplica no PLAYING
-        shufflePending = shuffleOn && !current.sub.videoId;
+        // Estação ainda carregando: reaplica no CUED/PLAYING do player
+        // novo. Já tocando, aplica agora sem reembaralhar no próximo play
+        shufflePending = shuffleOn && !current.sub.videoId && (!playerReady || awaitingStation);
         if (playerReady && !current.sub.videoId) player.setShuffle(shuffleOn);
         setStatus(shuffleOn ? "Embaralhar ligado" : "Embaralhar desligado");
       });
@@ -1470,16 +1548,19 @@
         var handlers = {
           play: function () {
             desiredPlaying = true;
-            pendingPause = false;
-            pausedStatusOverride = null;
-            if (playerReady) {
+            if (!apiReady) {
+              wantPlay = true;
+              loadApi();
+            } else if (!player || playerFailed) {
+              createPlayerForCurrentStation(true);
+            } else if (playerReady) {
               if (!muted) player.unMute();
               player.playVideo();
             }
+            // Player nascendo: a intenção é reconciliada no onReady/CUED
           },
           pause: function () {
             desiredPlaying = false;
-            if (!isPlaying || awaitingStation) pendingPause = true;
             if (playerReady) player.pauseVideo();
             setPlaying(false);
           },
