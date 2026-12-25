@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Tema escuro fixo, como pedido -->
   <meta name="color-scheme" content="dark" />
-  <meta name="description" content="Rádio Online — player de áudio com playlist do YouTube, controles personalizados e equalizador visual." />
+  <meta name="description" content="Rádio Online Interativa — escolha o gênero na árvore de estações e ouça só o áudio, com player oculto e controles personalizados." />
   <link rel="icon" href="data:," />
   <title>Rádio Online</title>
 
@@ -16,7 +16,7 @@
 
   <style>
     /* ============================================================
-       RÁDIO ONLINE — folha de estilos
+       RÁDIO ONLINE INTERATIVA — folha de estilos
        Página única, sem build: basta hospedar este index.html
        (ex.: GitHub Pages) e ela funciona.
        ============================================================ */
@@ -26,6 +26,7 @@
       --card-2: #17171a;
       --line: #26262b;
       --line-soft: #1e1e22;
+      --branch-line: #3a3a41;
       --text: #f4f1ea;
       --muted: #a19d94;
       --faint: #6e6a62;
@@ -62,20 +63,20 @@
     }
     button:disabled { opacity: .35; cursor: not-allowed; }
 
-    /* ---------- Palco: card centralizado na tela ---------- */
+    /* ---------- Palco: player + árvore, centralizados ---------- */
     .stage {
       min-height: 100dvh;
       display: grid;
-      place-items: center;
-      padding: 28px 18px 40px;
+      place-items: start center;
+      padding: 30px 18px 44px;
       position: relative;
       overflow: hidden;
     }
-    /* Anéis concêntricos discretos atrás do card (ondas de rádio) */
+    /* Anéis concêntricos discretos atrás do conteúdo (ondas de rádio) */
     .rings {
-      position: absolute; left: 50%; top: 50%;
+      position: absolute; left: 50%; top: 340px;
       width: 880px; height: 880px;
-      transform: translate(-50%, -54%);
+      transform: translate(-50%, -50%);
       border-radius: 50%;
       border: 1px solid rgba(244, 241, 234, .045);
       pointer-events: none;
@@ -86,10 +87,15 @@
     }
     .rings::after { inset: 230px; border-color: rgba(225, 6, 0, .07); }
 
+    .shell {
+      position: relative;
+      width: min(780px, 100%);
+      display: grid;
+      gap: 18px;
+    }
+
     /* ---------- Card principal do player ---------- */
     .card {
-      position: relative;
-      width: min(560px, 100%);
       background: linear-gradient(180deg, var(--card-2), var(--card) 46%);
       border: 1px solid var(--line);
       border-radius: var(--radius);
@@ -100,7 +106,7 @@
     .card-top {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
-    /* Tag AO VIVO pulsante */
+    /* Tag NO AR pulsante */
     .live {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 6px 12px 6px 10px;
@@ -129,9 +135,9 @@
     }
 
     h1 {
-      margin: 20px 0 4px;
+      margin: 18px 0 4px;
       font-family: var(--font-display);
-      font-size: clamp(40px, 9vw, 58px);
+      font-size: clamp(38px, 8vw, 54px);
       font-weight: 700;
       line-height: 1.02;
       letter-spacing: .01em;
@@ -140,11 +146,31 @@
     h1 .accent { color: var(--red-bright); }
     .slogan { margin: 0; color: var(--muted); font-size: 15px; font-weight: 500; }
 
+    /* Gênero/subgênero sintonizado no momento */
+    .tuned {
+      margin-top: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    }
+    .tuned-label {
+      font-family: var(--font-mono);
+      font-size: 11px; letter-spacing: .22em; text-transform: uppercase;
+      color: var(--faint);
+    }
+    .tuned-value {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 14px;
+      border: 1px solid rgba(255, 46, 31, .4);
+      background: var(--red-dim);
+      border-radius: 999px;
+      font-weight: 800; font-size: 14px; color: #ffd9d4;
+    }
+    .tuned-value .sep { color: var(--red-bright); font-weight: 700; }
+
     /* ---------- Painel visual: disco + equalizador ---------- */
     .visual {
-      margin-top: 24px;
+      margin-top: 20px;
       position: relative;
-      height: 190px;
+      height: 168px;
       border: 1px solid var(--line-soft);
       border-radius: 20px;
       background:
@@ -154,16 +180,16 @@
       display: grid; place-items: center;
     }
     .disc {
-      width: 132px; height: 132px; border-radius: 50%;
+      width: 118px; height: 118px; border-radius: 50%;
       background:
-        radial-gradient(circle, #0c0c0e 0 13px, var(--red) 14px 30px, #1b1b1f 31px 44px, #101013 45px 58px, #1b1b1f 59px 66px);
+        radial-gradient(circle, #0c0c0e 0 12px, var(--red) 13px 27px, #1b1b1f 28px 40px, #101013 41px 52px, #1b1b1f 53px 59px);
       border: 1px solid #2c2c32;
       box-shadow: 0 14px 34px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(244, 241, 234, .04);
       position: relative;
     }
     /* Marca no disco para enxergar a rotação */
     .disc::after {
-      content: ""; position: absolute; left: 50%; top: 9px;
+      content: ""; position: absolute; left: 50%; top: 8px;
       width: 7px; height: 7px; margin-left: -3.5px;
       border-radius: 50%; background: var(--text); opacity: .85;
     }
@@ -173,7 +199,7 @@
     /* Equalizador: barras animadas só quando tocando */
     .eq {
       position: absolute; left: 0; right: 0; bottom: 0;
-      height: 74px;
+      height: 66px;
       display: flex; align-items: flex-end; justify-content: center;
       gap: 4px; padding: 0 22px;
       pointer-events: none;
@@ -194,7 +220,7 @@
     }
 
     /* ---------- Faixa atual ---------- */
-    .now { margin-top: 22px; }
+    .now { margin-top: 20px; }
     .now-row {
       display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
     }
@@ -229,7 +255,7 @@
     .is-playing .status .dot { background: var(--red-bright); }
 
     /* ---------- Progresso da faixa ---------- */
-    .progress { margin-top: 16px; }
+    .progress { margin-top: 14px; }
     .progress-times {
       display: flex; justify-content: space-between;
       font-family: var(--font-mono); font-size: 11px; color: var(--faint);
@@ -266,7 +292,7 @@
 
     /* ---------- Controles principais ---------- */
     .controls {
-      margin-top: 10px;
+      margin-top: 8px;
       display: flex; align-items: center; justify-content: center;
       gap: clamp(10px, 4vw, 26px);
     }
@@ -308,9 +334,9 @@
 
     /* ---------- Volume ---------- */
     .volume {
-      margin-top: 14px;
+      margin-top: 12px;
       display: flex; align-items: center; gap: 8px;
-      padding-top: 16px;
+      padding-top: 14px;
       border-top: 1px solid var(--line-soft);
     }
     .volume .btn { width: 44px; height: 44px; flex: none; }
@@ -323,15 +349,212 @@
     .volume.is-muted .icon-sound { display: none; }
     .volume.is-muted .icon-muted { display: block; }
 
-    /* ---------- Rodapé do card ---------- */
     .card-foot {
-      margin-top: 14px;
+      margin-top: 12px;
       display: flex; flex-wrap: wrap; gap: 6px 16px;
       justify-content: space-between;
       font-size: 12px; color: var(--faint); font-weight: 600;
     }
     .keys { font-family: var(--font-mono); font-size: 11px; letter-spacing: .02em; }
     @media (hover: none) { .keys { display: none; } }
+
+    /* ============================================================
+       ÁRVORE DE GÊNEROS (ramificações / organograma)
+       Um ramo aberto por vez; linhas conectoras ligam o gênero
+       principal aos seus subgêneros.
+       ============================================================ */
+    .tree-panel {
+      background: linear-gradient(180deg, var(--card-2), var(--card) 30%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px 24px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+    }
+    .tree-head {
+      display: flex; flex-wrap: wrap; align-items: baseline;
+      justify-content: space-between; gap: 6px 16px;
+      margin-bottom: 16px;
+    }
+    .tree-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 24px; font-weight: 600;
+      letter-spacing: .04em; text-transform: uppercase;
+    }
+    .tree-head h2 .accent { color: var(--red-bright); }
+    .tree-hint { margin: 0; color: var(--faint); font-size: 13px; font-weight: 600; }
+
+    .tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .genre {
+      border: 1px solid var(--line-soft);
+      border-radius: 18px;
+      background: rgba(244, 241, 234, .015);
+      transition: border-color .25s ease, background .25s ease;
+    }
+    .genre.open { border-color: var(--line); background: rgba(244, 241, 234, .03); }
+    .genre.has-active { border-color: rgba(255, 46, 31, .45); }
+
+    .genre-btn {
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      text-align: left;
+      border-radius: 18px;
+    }
+    .genre-num {
+      font-family: var(--font-mono);
+      font-size: 12px; font-weight: 700; color: var(--faint);
+    }
+    .genre.open .genre-num, .genre.has-active .genre-num { color: var(--red-bright); }
+    .genre-name {
+      font-family: var(--font-display);
+      font-size: 21px; font-weight: 600;
+      letter-spacing: .05em; text-transform: uppercase;
+      color: var(--muted);
+      transition: color .2s ease;
+    }
+    .genre.open .genre-name, .genre.has-active .genre-name { color: var(--text); }
+    .genre-meta {
+      display: block;
+      font-family: var(--font-body);
+      font-size: 12px; font-weight: 600; letter-spacing: 0;
+      text-transform: none; color: var(--faint);
+      margin-top: 2px;
+    }
+    .genre-meta .on-air { color: #ffb3ab; }
+    .genre-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: transparent; flex: none;
+    }
+    .genre.has-active .genre-dot {
+      background: var(--red-bright);
+      box-shadow: 0 0 0 0 rgba(255, 46, 31, .55);
+      animation: pulse 1.8s ease-out infinite;
+    }
+    .chevron {
+      width: 20px; height: 20px; fill: var(--faint); flex: none;
+      transition: transform .35s ease, fill .2s ease;
+    }
+    .genre.open .chevron { transform: rotate(180deg); fill: var(--red-bright); }
+
+    /* Abertura suave do ramo (grid 0fr -> 1fr) */
+    .branch {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows .45s cubic-bezier(.22, .8, .3, 1);
+    }
+    .genre.open .branch { grid-template-rows: 1fr; }
+    .branch-inner { overflow: hidden; min-height: 0; }
+
+    /* --- Celular: árvore vertical (tronco + galhos) --- */
+    .subs {
+      list-style: none;
+      margin: 2px 14px 16px 34px;
+      padding: 0;
+      position: relative;
+      display: grid; gap: 8px;
+    }
+    /* Tronco vertical */
+    .subs::before {
+      content: ""; position: absolute;
+      left: -20px; top: 0; bottom: 24px;
+      width: 1px; background: var(--branch-line);
+    }
+    .subs li { position: relative; }
+    /* Galho horizontal até cada subgênero */
+    .subs li::before {
+      content: ""; position: absolute;
+      left: -20px; top: 50%;
+      width: 20px; height: 1px;
+      background: var(--branch-line);
+    }
+    /* Nó no tronco */
+    .subs li::after {
+      content: ""; position: absolute;
+      left: -23px; top: 50%;
+      width: 7px; height: 7px; margin-top: -3.5px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1px solid var(--branch-line);
+    }
+    .subs li.is-active::before { background: var(--red); }
+    .subs li.is-active::after { background: var(--red-bright); border-color: var(--red-bright); }
+
+    /* --- Desktop: organograma (barra horizontal + descidas) --- */
+    @media (min-width: 720px) {
+      .subs {
+        margin: 0 18px 20px;
+        padding-top: 32px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .subs[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
+      /* Descida do gênero até a barra */
+      .subs::before {
+        left: 50%; top: 0; bottom: auto;
+        width: 1px; height: 16px;
+      }
+      /* Barra horizontal ligando os subgêneros */
+      .subs::after {
+        content: ""; position: absolute;
+        top: 16px; left: 16.66%; right: 16.66%;
+        height: 1px; background: var(--branch-line);
+      }
+      .subs[data-count="2"]::after { left: 25%; right: 25%; }
+      /* Descida da barra até cada subgênero */
+      .subs li::before {
+        left: 50%; top: -16px;
+        width: 1px; height: 16px;
+      }
+      .subs li::after {
+        left: 50%; top: -19px;
+        margin: 0 0 0 -3.5px;
+      }
+      .subs li.is-active::before { background: var(--red); }
+    }
+
+    .sub-btn {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 14px;
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      background: #0e0e10;
+      text-align: left;
+      transition: border-color .2s ease, background .2s ease, transform .1s ease;
+    }
+    .sub-btn:hover { border-color: var(--branch-line); background: #131316; }
+    .sub-btn:active { transform: scale(.985); }
+    .sub-btn[aria-pressed="true"] {
+      border-color: rgba(255, 46, 31, .65);
+      background: var(--red-dim);
+    }
+    .sub-text { flex: 1; min-width: 0; }
+    .sub-name { display: block; font-weight: 800; font-size: 15px; color: var(--muted); }
+    .sub-btn[aria-pressed="true"] .sub-name { color: var(--text); }
+    .sub-playlist {
+      display: block; margin-top: 1px;
+      font-size: 11.5px; font-weight: 600; color: var(--faint);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* Mini equalizador do subgênero ativo (anima só tocando) */
+    .mini-eq {
+      display: none; align-items: flex-end; gap: 2.5px;
+      height: 16px; flex: none;
+    }
+    .sub-btn[aria-pressed="true"] .mini-eq { display: flex; }
+    .mini-eq i {
+      width: 3.5px; height: 100%; border-radius: 2px;
+      background: var(--red-bright);
+      transform-origin: bottom; transform: scaleY(.35);
+    }
+    body.is-playing .mini-eq i { animation: bounce .7s ease-in-out infinite alternate; }
+    .mini-eq i:nth-child(2) { animation-delay: -.25s; --peak: .65; }
+    .mini-eq i:nth-child(3) { animation-delay: -.5s; --peak: .9; }
+    .mini-eq i:nth-child(1) { --peak: .5; }
 
     /* Player do YouTube: completamente invisível (1x1, opacidade 0),
        fora do fluxo visual e sem capturar cliques. Sem display:none,
@@ -346,26 +569,27 @@
     }
     .yt-hidden iframe { width: 1px; height: 1px; border: 0; }
 
-    .sr-only {
-      position: absolute; width: 1px; height: 1px;
-      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-    }
-
-    @media (max-width: 520px) {
-      .stage { padding: 16px 12px 28px; }
+    @media (max-width: 560px) {
+      .stage { padding: 16px 12px 32px; }
       .card { padding: 22px 20px 20px; border-radius: 24px; }
-      .visual { height: 168px; }
-      .disc { width: 116px; height: 116px; }
+      .tree-panel { padding: 20px 16px 14px; border-radius: 24px; }
+      .visual { height: 148px; }
+      .disc { width: 104px; height: 104px; }
       .btn-play { width: 76px; height: 76px; }
       .track-title { font-size: 19px; }
+      .genre-btn { padding: 13px 14px; gap: 11px; }
+      .genre-name { font-size: 19px; }
+      .subs { margin-left: 30px; margin-right: 10px; }
     }
 
     /* Respeita quem prefere menos movimento */
     @media (prefers-reduced-motion: reduce) {
-      .live-dot, .is-playing .disc, .is-playing .eq span,
+      .live-dot, .genre.has-active .genre-dot,
+      .is-playing .disc, .is-playing .eq span,
+      body.is-playing .mini-eq i,
       .is-loading .btn-play .icon-loading { animation: none; }
       .is-playing .eq span { transform: scaleY(.45); }
-      .btn, .btn-play { transition: none; }
+      .branch, .chevron, .btn, .btn-play, .sub-btn, .genre { transition: none; }
     }
   </style>
 </head>
@@ -373,80 +597,98 @@
   <main class="stage">
     <div class="rings" aria-hidden="true"></div>
 
-    <section class="card is-loading" id="card" aria-label="Player da rádio">
-      <div class="card-top">
-        <span class="live"><span class="live-dot" aria-hidden="true"></span>AO VIVO</span>
-        <span class="streaming">Streaming · 24h</span>
-      </div>
-
-      <h1 id="radioName">Rádio <span class="accent">Online</span></h1>
-      <p class="slogan" id="radioSlogan">Old-school thrash metal, sem parar.</p>
-
-      <div class="visual" aria-hidden="true">
-        <div class="disc"></div>
-        <div class="eq" id="eq"></div>
-      </div>
-
-      <div class="now">
-        <div class="now-row">
-          <span class="now-label">Tocando agora</span>
-          <span class="counter" id="counter"></span>
+    <div class="shell">
+      <!-- ================= PLAYER ================= -->
+      <section class="card is-loading" id="card" aria-label="Player da rádio">
+        <div class="card-top">
+          <span class="live"><span class="live-dot" aria-hidden="true"></span>NO AR</span>
+          <span class="streaming">Streaming · 24h</span>
         </div>
-        <p class="track-title" id="trackTitle" aria-live="polite">Carregando a playlist…</p>
-        <p class="track-author" id="trackAuthor"></p>
-        <p class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Conectando ao player…</span></p>
-      </div>
 
-      <div class="progress">
-        <input type="range" id="seek" min="0" max="1000" value="0" step="1"
-               aria-label="Posição da faixa" disabled />
-        <div class="progress-times">
-          <span id="timeNow">0:00</span>
-          <span id="timeTotal">0:00</span>
+        <h1 id="radioName">Rádio <span class="accent">Online</span></h1>
+        <p class="slogan" id="radioSlogan">Escolha um gênero, ramifique e ouça.</p>
+
+        <div class="tuned">
+          <span class="tuned-label">Sintonizado</span>
+          <span class="tuned-value" id="tunedValue">Metal <span class="sep">›</span> Thrash</span>
         </div>
-      </div>
 
-      <div class="controls">
-        <button type="button" class="btn toggle" id="btnShuffle" aria-pressed="false"
-                aria-label="Embaralhar playlist" title="Embaralhar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41ZM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5Zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13Z"/></svg>
-        </button>
+        <div class="visual" aria-hidden="true">
+          <div class="disc"></div>
+          <div class="eq" id="eq"></div>
+        </div>
 
-        <button type="button" class="btn skip" id="btnPrev" aria-label="Faixa anterior" title="Anterior (←)" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5.5v13c0 .8-.9 1.3-1.6.9L9.6 13c-.6-.4-.6-1.4 0-1.8l8.8-6.6c.7-.5 1.6 0 1.6.9Z"/></svg>
-        </button>
+        <div class="now">
+          <div class="now-row">
+            <span class="now-label">Tocando agora</span>
+            <span class="counter" id="counter"></span>
+          </div>
+          <p class="track-title" id="trackTitle" aria-live="polite">Carregando a estação…</p>
+          <p class="track-author" id="trackAuthor"></p>
+          <p class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Conectando ao player…</span></p>
+        </div>
 
-        <button type="button" class="btn-play" id="btnPlay" aria-label="Tocar" title="Tocar / pausar (Espaço)">
-          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></svg>
-          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
-          <svg class="icon-loading" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-2.4A6.6 6.6 0 1 1 12 5.4V3Z"/></svg>
-        </button>
+        <div class="progress">
+          <input type="range" id="seek" min="0" max="1000" value="0" step="1"
+                 aria-label="Posição da faixa" disabled />
+          <div class="progress-times">
+            <span id="timeNow">0:00</span>
+            <span id="timeTotal">0:00</span>
+          </div>
+        </div>
 
-        <button type="button" class="btn skip" id="btnNext" aria-label="Próxima faixa" title="Próxima (→)" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5.5v13c0 .8.9 1.3 1.6.9l8.8-6.4c.6-.4.6-1.4 0-1.8L5.6 4.6C4.9 4.1 4 4.6 4 5.5Z"/></svg>
-        </button>
+        <div class="controls">
+          <button type="button" class="btn toggle" id="btnShuffle" aria-pressed="false"
+                  aria-label="Embaralhar playlist" title="Embaralhar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41ZM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5Zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13Z"/></svg>
+          </button>
 
-        <button type="button" class="btn toggle" id="btnLoop" aria-pressed="true"
-                aria-label="Repetir playlist" title="Repetir playlist">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5 21 6.5l-4 4V7.8H8.5A3.5 3.5 0 0 0 5 11.3v.9H3v-.9a5.5 5.5 0 0 1 5.5-5.5H17V2.5ZM7 21.5 3 17.5l4-4v2.7h8.5A3.5 3.5 0 0 0 19 12.7v-.9h2v.9a5.5 5.5 0 0 1-5.5 5.5H7v3.3Z"/></svg>
-        </button>
-      </div>
+          <button type="button" class="btn skip" id="btnPrev" aria-label="Faixa anterior" title="Anterior (←)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5.5v13c0 .8-.9 1.3-1.6.9L9.6 13c-.6-.4-.6-1.4 0-1.8l8.8-6.6c.7-.5 1.6 0 1.6.9Z"/></svg>
+          </button>
 
-      <div class="volume" id="volumeBox">
-        <button type="button" class="btn" id="btnMute" aria-pressed="false"
-                aria-label="Silenciar" title="Silenciar (M)">
-          <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm13.5 2.5a3.5 3.5 0 0 0-2-3.2v6.4a3.5 3.5 0 0 0 2-3.2Zm-2-7.6v2.1a5.5 5.5 0 0 1 0 10v2.1a7.5 7.5 0 0 0 0-14.2Z"/></svg>
-          <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm14.6 3 2-2-1.4-1.4-2 2-2-2L13.8 10.5l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2Z"/></svg>
-        </button>
-        <input type="range" id="volume" min="0" max="100" value="80" step="1" aria-label="Volume" />
-        <span class="volume-value" id="volumeValue">80%</span>
-      </div>
+          <button type="button" class="btn-play" id="btnPlay" aria-label="Tocar" title="Tocar / pausar (Espaço)">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+            <svg class="icon-loading" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-2.4A6.6 6.6 0 1 1 12 5.4V3Z"/></svg>
+          </button>
 
-      <div class="card-foot">
-        <span id="playlistName">Playlist: Old-School Thrash Metal</span>
-        <span class="keys">Espaço play/pause · ← → faixas · ↑ ↓ volume</span>
-      </div>
-    </section>
+          <button type="button" class="btn skip" id="btnNext" aria-label="Próxima faixa" title="Próxima (→)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5.5v13c0 .8.9 1.3 1.6.9l8.8-6.4c.6-.4.6-1.4 0-1.8L5.6 4.6C4.9 4.1 4 4.6 4 5.5Z"/></svg>
+          </button>
+
+          <button type="button" class="btn toggle" id="btnLoop" aria-pressed="true"
+                  aria-label="Repetir estação" title="Repetir estação">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5 21 6.5l-4 4V7.8H8.5A3.5 3.5 0 0 0 5 11.3v.9H3v-.9a5.5 5.5 0 0 1 5.5-5.5H17V2.5ZM7 21.5 3 17.5l4-4v2.7h8.5A3.5 3.5 0 0 0 19 12.7v-.9h2v.9a5.5 5.5 0 0 1-5.5 5.5H7v3.3Z"/></svg>
+          </button>
+        </div>
+
+        <div class="volume" id="volumeBox">
+          <button type="button" class="btn" id="btnMute" aria-pressed="false"
+                  aria-label="Silenciar" title="Silenciar (M)">
+            <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm13.5 2.5a3.5 3.5 0 0 0-2-3.2v6.4a3.5 3.5 0 0 0 2-3.2Zm-2-7.6v2.1a5.5 5.5 0 0 1 0 10v2.1a7.5 7.5 0 0 0 0-14.2Z"/></svg>
+            <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm14.6 3 2-2-1.4-1.4-2 2-2-2L13.8 10.5l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2Z"/></svg>
+          </button>
+          <input type="range" id="volume" min="0" max="100" value="80" step="1" aria-label="Volume" />
+          <span class="volume-value" id="volumeValue">80%</span>
+        </div>
+
+        <div class="card-foot">
+          <span id="playlistName">Estação: Old-School Thrash Metal</span>
+          <span class="keys">Espaço play/pause · ← → faixas · ↑ ↓ volume</span>
+        </div>
+      </section>
+
+      <!-- ================= ÁRVORE DE GÊNEROS ================= -->
+      <section class="tree-panel" aria-label="Estações por gênero">
+        <div class="tree-head">
+          <h2>Estações <span class="accent">·</span> Gêneros</h2>
+          <p class="tree-hint">Toque num gênero para ramificar os subgêneros</p>
+        </div>
+        <!-- A árvore é montada pelo JavaScript a partir de ESTACOES -->
+        <ul class="tree" id="tree"></ul>
+      </section>
+    </div>
 
     <!-- Player do YouTube oculto: só o áudio toca, o vídeo nunca aparece -->
     <div class="yt-hidden" aria-hidden="true">
@@ -456,28 +698,71 @@
 
   <script>
     /* ================================================================
-       CONFIG — edite aqui para personalizar a sua rádio
+       ESTACOES — a árvore de gêneros da rádio (edite aqui)
        ================================================================
-       Trocar a playlist = editar 1 linha (PLAYLIST_ID abaixo).
-       Aceita o ID puro ou a URL completa da playlist colada.       */
+       Cada gênero principal ramifica para seus subgêneros.
+       Cada subgênero aponta para UMA estação:
+         playlistId -> ID de uma playlist pública do YouTube
+                       (o trecho depois de "list=" na URL)
+         videoId    -> ID de um vídeo único (ex.: um mix longo);
+                       toca em loop e "próxima" pula dentro do mix
+       O campo "estacao" é o nome exibido da playlist/mix.
+       Para adicionar um gênero ou subgênero, copie um bloco e
+       troque nome + ID. A árvore da tela é montada daqui.        */
+    var ESTACOES = [
+      {
+        genero: "Eletrônica",
+        subgeneros: [
+          { nome: "House",     estacao: "Beach Party House",   playlistId: "PLYxyJ_3ZnBOTgyfW6p7XJeKwz6jgMMQ3P" },
+          { nome: "Techno",    estacao: "Best Techno Playlist", playlistId: "PLMmqTuUsDkRINEEFXWy7Ne2897vCdxJg1" },
+          { nome: "Synthwave", estacao: "Synthwave Circuits",   playlistId: "PLCq8E0snxPUhzHGwgDFjL4DYWYKXl6BLy" }
+        ]
+      },
+      {
+        genero: "Rock",
+        subgeneros: [
+          { nome: "Indie",       estacao: "Indie Rock Essentials",       playlistId: "PL127P7lHFtiTiHsG1VWhk_dWB8NrZ2miu" },
+          { nome: "Clássico",    estacao: "Rock's Greatest Hits - 1980s", playlistId: "PL_lu88CYCO4996cafpusioyDKWrmUUEwz" },
+          { nome: "Alternativo", estacao: "90s Alternative Rock",         playlistId: "PL1706DF5639ABD81C" }
+        ]
+      },
+      {
+        genero: "Lo-Fi/Chill",
+        subgeneros: [
+          { nome: "Lo-Fi Beats", estacao: "Lofi for people who struggle",          playlistId: "PL6fhs6TSspZt9rPgGT4M2bvwfGOBSneJF" },
+          { nome: "Chillhop",    estacao: "Chill Music Playlist",                  playlistId: "PLW_omwEM1aieD9l0oXYuU9dGcpRI4We3y" },
+          { nome: "Ambient",     estacao: "Ambient Music | YouTube Audio Library", playlistId: "PLzCxunOM5WFKLMyFz_y8cmD0Hh83C4EwU" }
+        ]
+      },
+      {
+        genero: "Jazz/Blues",
+        subgeneros: [
+          { nome: "Jazz",       estacao: "Top 100+ Jazz Classics",    playlistId: "PL8F6B0753B2CCA128" },
+          { nome: "Blues",      estacao: "TOP 100 Greatest Blues Songs", playlistId: "PLFjmckBbDlzSE47xD0FivigDOARiLJl61" },
+          { nome: "Bossa Nova", estacao: "Mix de clássicos (1h+)",    videoId: "iZKQuq6gi7I" }
+        ]
+      },
+      {
+        genero: "Metal",
+        subgeneros: [
+          { nome: "Thrash",       estacao: "Old-School Thrash Metal",       playlistId: "PLY9AQ6MtYEKKcxfI4Cup7QgygxzmnSl6A" },
+          { nome: "Death/Thrash", estacao: "DEATH & THRASH METAL SONGPLAYLIST", playlistId: "PLHrr17bnFrHhCIv6cp8-gp8u4K5sfJcNG" }
+        ]
+      }
+    ];
+
+    /* ================================================================
+       CONFIG — nome da rádio e estação inicial
+       ================================================================ */
     var CONFIG = {
-      // Nome e slogan exibidos no card
       nomeRadio: "Rádio Online",
-      slogan: "Old-school thrash metal, sem parar.",
-
-      // Playlist pública do YouTube que a rádio toca
-      // (ID puro ou URL completa, ex.: "https://www.youtube.com/playlist?list=PL...")
-      PLAYLIST_ID: "PLY9AQ6MtYEKKcxfI4Cup7QgygxzmnSl6A",
-      nomePlaylist: "Old-School Thrash Metal",
-
-      // Alternativa: lista de IDs de vídeos avulsos.
-      // Se preenchida, ela tem prioridade sobre a playlist acima.
-      // Exemplo: VIDEO_IDS: ["dQw4w9WgXcQ", "aqz-KE-bpKQ"],
-      VIDEO_IDS: [],
-
+      slogan: "Escolha um gênero, ramifique e ouça.",
+      // Estação que abre sintonizada (gênero + subgênero de ESTACOES)
+      generoInicial: "Metal",
+      subgeneroInicial: "Thrash",
       volumeInicial: 80,        // 0 a 100
       embaralharAoIniciar: false,
-      repetirAoIniciar: true    // ao fim da playlist, volta ao começo
+      repetirAoIniciar: true    // ao fim da estação, volta ao começo
     };
     /* ================================================================ */
 
@@ -502,12 +787,28 @@
       var counter = document.getElementById("counter");
       var timeNow = document.getElementById("timeNow");
       var timeTotal = document.getElementById("timeTotal");
+      var tunedValue = document.getElementById("tunedValue");
+      var playlistName = document.getElementById("playlistName");
+      var treeEl = document.getElementById("tree");
 
-      /* Aplica nome/slogan/playlist do CONFIG na tela */
+      /* ---------- Estação atual (gênero + subgênero) ---------- */
+      function findStation(genero, subgenero) {
+        for (var g = 0; g < ESTACOES.length; g++) {
+          if (ESTACOES[g].genero !== genero) continue;
+          for (var s = 0; s < ESTACOES[g].subgeneros.length; s++) {
+            if (ESTACOES[g].subgeneros[s].nome === subgenero) {
+              return { genero: ESTACOES[g], sub: ESTACOES[g].subgeneros[s] };
+            }
+          }
+        }
+        return { genero: ESTACOES[0], sub: ESTACOES[0].subgeneros[0] };
+      }
+      var current = findStation(CONFIG.generoInicial, CONFIG.subgeneroInicial);
+      var openGenre = current.genero; // ramo aberto (um por vez)
+
+      /* Aplica nome/slogan do CONFIG na tela */
       document.title = CONFIG.nomeRadio;
       document.getElementById("radioSlogan").textContent = CONFIG.slogan;
-      document.getElementById("playlistName").textContent =
-        "Playlist: " + CONFIG.nomePlaylist;
       (function renderName() {
         var parts = CONFIG.nomeRadio.trim().split(/\s+/);
         var h1 = document.getElementById("radioName");
@@ -523,9 +824,147 @@
         }
       })();
 
+      /* ---------- Monta a árvore de gêneros ---------- */
+      var genreEls = []; // { genero, li, btn, meta, subBtns: [{sub, li, btn}] }
+      ESTACOES.forEach(function (genero, gi) {
+        var li = document.createElement("li");
+        li.className = "genre";
+
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "genre-btn";
+        btn.setAttribute("aria-expanded", "false");
+        btn.setAttribute("aria-controls", "ramo-" + gi);
+
+        var num = document.createElement("span");
+        num.className = "genre-num";
+        num.textContent = (gi + 1 < 10 ? "0" : "") + (gi + 1);
+
+        var nameWrap = document.createElement("span");
+        var name = document.createElement("span");
+        name.className = "genre-name";
+        name.textContent = genero.genero;
+        var meta = document.createElement("span");
+        meta.className = "genre-meta";
+        nameWrap.appendChild(name);
+        nameWrap.appendChild(meta);
+
+        var dot = document.createElement("span");
+        dot.className = "genre-dot";
+        dot.setAttribute("aria-hidden", "true");
+
+        var chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        chevron.setAttribute("viewBox", "0 0 24 24");
+        chevron.setAttribute("class", "chevron");
+        chevron.setAttribute("aria-hidden", "true");
+        var chevPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        chevPath.setAttribute("d", "M12 15.5 4.5 8l1.8-1.8L12 11.9l5.7-5.7L19.5 8z");
+        chevron.appendChild(chevPath);
+
+        btn.appendChild(num);
+        btn.appendChild(nameWrap);
+        btn.appendChild(dot);
+        btn.appendChild(chevron);
+        li.appendChild(btn);
+
+        var branch = document.createElement("div");
+        branch.className = "branch";
+        branch.id = "ramo-" + gi;
+        var branchInner = document.createElement("div");
+        branchInner.className = "branch-inner";
+        var subs = document.createElement("ul");
+        subs.className = "subs";
+        subs.setAttribute("data-count", String(genero.subgeneros.length));
+        subs.setAttribute("aria-label", "Subgêneros de " + genero.genero);
+
+        var subBtns = [];
+        genero.subgeneros.forEach(function (sub) {
+          var sli = document.createElement("li");
+          var sbtn = document.createElement("button");
+          sbtn.type = "button";
+          sbtn.className = "sub-btn";
+          sbtn.setAttribute("aria-pressed", "false");
+          sbtn.setAttribute("aria-label",
+            "Sintonizar " + genero.genero + ", " + sub.nome + " (" + sub.estacao + ")");
+
+          var text = document.createElement("span");
+          text.className = "sub-text";
+          var sname = document.createElement("span");
+          sname.className = "sub-name";
+          sname.textContent = sub.nome;
+          var spl = document.createElement("span");
+          spl.className = "sub-playlist";
+          spl.textContent = sub.estacao;
+          text.appendChild(sname);
+          text.appendChild(spl);
+
+          var miniEq = document.createElement("span");
+          miniEq.className = "mini-eq";
+          miniEq.setAttribute("aria-hidden", "true");
+          miniEq.innerHTML = "<i></i><i></i><i></i>";
+
+          sbtn.appendChild(text);
+          sbtn.appendChild(miniEq);
+          sbtn.addEventListener("click", function () {
+            tuneStation(genero, sub);
+          });
+          sli.appendChild(sbtn);
+          subs.appendChild(sli);
+          subBtns.push({ sub: sub, li: sli, btn: sbtn });
+        });
+
+        branchInner.appendChild(subs);
+        branch.appendChild(branchInner);
+        li.appendChild(branch);
+        treeEl.appendChild(li);
+
+        btn.addEventListener("click", function () {
+          // Um ramo aberto por vez; clicar no aberto fecha
+          openGenre = (openGenre === genero) ? null : genero;
+          paintTree();
+        });
+
+        genreEls.push({ genero: genero, li: li, btn: btn, meta: meta, branch: branch, subBtns: subBtns });
+      });
+
+      /* Reflete ramo aberto + estação ativa na árvore */
+      function paintTree() {
+        genreEls.forEach(function (entry) {
+          var isOpen = openGenre === entry.genero;
+          var hasActive = current.genero === entry.genero;
+          entry.li.classList.toggle("open", isOpen);
+          entry.li.classList.toggle("has-active", hasActive);
+          entry.btn.setAttribute("aria-expanded", String(isOpen));
+          // Ramo fechado sai do teclado e do leitor de tela
+          entry.branch.inert = !isOpen;
+          entry.branch.setAttribute("aria-hidden", String(!isOpen));
+          var n = entry.genero.subgeneros.length;
+          entry.meta.innerHTML = hasActive
+            ? '<span class="on-air">NO AR · ' + escapeHtml(current.sub.nome) + "</span>"
+            : n + (n === 1 ? " estação" : " estações");
+          entry.subBtns.forEach(function (sb) {
+            var active = hasActive && current.sub === sb.sub;
+            sb.btn.setAttribute("aria-pressed", String(active));
+            sb.btn.disabled = !isOpen;
+            sb.li.classList.toggle("is-active", active);
+          });
+        });
+        tunedValue.innerHTML =
+          escapeHtml(current.genero.genero) +
+          ' <span class="sep">›</span> ' +
+          escapeHtml(current.sub.nome);
+        playlistName.textContent = "Estação: " + current.sub.estacao;
+      }
+
+      function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
       /* ---------- Equalizador visual (barras geradas) ---------- */
       var eq = document.getElementById("eq");
-      var BAR_COUNT = 36;
+      var BAR_COUNT = 40;
       for (var i = 0; i < BAR_COUNT; i++) {
         var bar = document.createElement("span");
         // Alturas e ritmos variados para o movimento parecer orgânico
@@ -537,7 +976,7 @@
         eq.appendChild(bar);
       }
 
-      /* ---------- Estado ---------- */
+      /* ---------- Estado do player ---------- */
       var player = null;          // instância do YT.Player
       var apiReady = false;       // API do YouTube carregada
       var playerReady = false;    // player pronto para comandos
@@ -558,16 +997,14 @@
       volumeInput.value = volume;
       paintRange(volumeInput);
       volumeValue.textContent = volume + "%";
+      paintTree();
 
       function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
-
       function setStatus(text) { statusText.textContent = text; }
-
       function paintRange(input) {
         var pct = ((input.value - input.min) / (input.max - input.min)) * 100;
         input.style.setProperty("--fill", pct + "%");
       }
-
       function formatTime(seconds) {
         if (!isFinite(seconds) || seconds < 0) return "0:00";
         var m = Math.floor(seconds / 60);
@@ -575,11 +1012,46 @@
         return m + ":" + (s < 10 ? "0" : "") + s;
       }
 
-      /* Extrai o ID da playlist de um ID puro ou de uma URL completa */
-      function parsePlaylistId(value) {
-        if (!value) return "";
-        var match = String(value).match(/[?&]list=([^&#]+)/);
-        return match ? decodeURIComponent(match[1]) : String(value).trim();
+      /* ---------- Sintonizar uma estação ---------- */
+      function tuneStation(genero, sub) {
+        var same = current.genero === genero && current.sub === sub;
+        current = { genero: genero, sub: sub };
+        openGenre = genero;
+        paintTree();
+        if (same && playerReady) return; // já está nesta estação
+        consecutiveErrors = 0;
+        lastVideoId = "";
+        trackTitle.textContent = sub.estacao;
+        trackAuthor.textContent = genero.genero + " › " + sub.nome;
+        counter.textContent = sub.videoId ? "Mix contínuo" : "";
+        if (!playerReady) {
+          setStatus("Estação selecionada — conectando ao player…");
+          loadApi();
+          return;
+        }
+        loadCurrentStation(isPlaying || wantPlay);
+      }
+
+      /* Carrega a estação atual no player oculto.
+         autoplay=true toca na hora; false só deixa engatilhada,
+         preservando o estado play/pause e o volume atuais. */
+      function loadCurrentStation(autoplay) {
+        var sub = current.sub;
+        setStatus(autoplay ? "Sintonizando " + current.genero.genero + " › " + sub.nome + "…"
+                           : "Estação pronta — aperte o play");
+        if (autoplay) card.classList.add("is-loading");
+        if (sub.videoId) {
+          // Vídeo único (mix longo): loop tratado no evento ENDED
+          if (autoplay) player.loadVideoById(sub.videoId);
+          else player.cueVideoById(sub.videoId);
+        } else if (autoplay) {
+          player.loadPlaylist({ listType: "playlist", list: sub.playlistId, index: 0, startSeconds: 0 });
+        } else {
+          player.cuePlaylist({ listType: "playlist", list: sub.playlistId, index: 0, startSeconds: 0 });
+        }
+        player.setLoop(loopOn);
+        player.setVolume(volume);
+        if (muted) player.mute();
       }
 
       /* ---------- Carrega a YouTube IFrame Player API ---------- */
@@ -636,31 +1108,17 @@
         clearTimeout(apiTimer);
         player.setVolume(volume);
         if (muted) player.mute();
-
-        // VIDEO_IDS tem prioridade; senão, toca a playlist do CONFIG
-        if (CONFIG.VIDEO_IDS && CONFIG.VIDEO_IDS.length) {
-          player.cuePlaylist(CONFIG.VIDEO_IDS, 0, 0);
-        } else {
-          player.cuePlaylist({
-            listType: "playlist",
-            list: parsePlaylistId(CONFIG.PLAYLIST_ID),
-            index: 0,
-            startSeconds: 0
-          });
-        }
-        player.setLoop(loopOn);
-
         btnPrev.disabled = false;
         btnNext.disabled = false;
         seekInput.disabled = false;
         card.classList.remove("is-loading");
-        setStatus("Pronto — aperte o play");
+        loadCurrentStation(wantPlay);
+        wantPlay = false;
         if (trackTitle.textContent.indexOf("Carregando") === 0 ||
             trackTitle.textContent.indexOf("Player indisponível") === 0) {
-          trackTitle.textContent = CONFIG.nomePlaylist;
-          trackAuthor.textContent = "Aperte o play para começar";
+          trackTitle.textContent = current.sub.estacao;
+          trackAuthor.textContent = current.genero.genero + " › " + current.sub.nome;
         }
-        if (wantPlay) { wantPlay = false; player.playVideo(); }
       }
 
       function onStateChange(event) {
@@ -668,9 +1126,9 @@
         if (event.data === S.PLAYING) {
           consecutiveErrors = 0;
           setPlaying(true);
-          setStatus("Tocando agora");
+          setStatus("Tocando agora · " + current.genero.genero + " › " + current.sub.nome);
           // O embaralhar só pega depois que a playlist está tocando
-          if (shuffleOn) player.setShuffle(true);
+          if (shuffleOn && !current.sub.videoId) player.setShuffle(true);
           refreshTrackInfo();
         } else if (event.data === S.PAUSED) {
           setPlaying(false);
@@ -682,8 +1140,15 @@
           card.classList.remove("is-loading");
           refreshTrackInfo();
         } else if (event.data === S.ENDED) {
-          setPlaying(false);
-          setStatus(loopOn ? "Recomeçando a playlist…" : "Fim da playlist");
+          if (current.sub.videoId && loopOn) {
+            // Mix único em loop: recomeça do zero
+            player.seekTo(0, true);
+            player.playVideo();
+            setStatus("Recomeçando o mix…");
+          } else {
+            setPlaying(false);
+            setStatus(loopOn ? "Recomeçando a estação…" : "Fim da estação");
+          }
         }
         if (event.data !== S.BUFFERING) card.classList.remove("is-loading");
       }
@@ -691,13 +1156,17 @@
       /* Faixa indisponível/privada/bloqueada: pula sozinha para a próxima,
          com limite de pulos seguidos para não travar em loop infinito. */
       function onPlayerError() {
+        if (current.sub.videoId) {
+          setPlaying(false);
+          card.classList.remove("is-loading");
+          setStatus("Esta estação está indisponível no momento. Escolha outro subgênero.");
+          return;
+        }
         consecutiveErrors++;
         if (consecutiveErrors > MAX_SKIPS) {
           setPlaying(false);
           card.classList.remove("is-loading");
-          setStatus("Várias faixas estão indisponíveis. Confira a playlist no CONFIG.");
-          trackTitle.textContent = "Não foi possível tocar esta playlist";
-          trackAuthor.textContent = "";
+          setStatus("Várias faixas estão indisponíveis nesta estação. Tente outro subgênero.");
           return;
         }
         setStatus("Faixa indisponível — pulando para a próxima…");
@@ -709,6 +1178,7 @@
       function setPlaying(playing) {
         isPlaying = playing;
         card.classList.toggle("is-playing", playing);
+        document.body.classList.toggle("is-playing", playing);
         btnPlay.setAttribute("aria-label", playing ? "Pausar" : "Tocar");
         if ("mediaSession" in navigator) {
           navigator.mediaSession.playbackState = playing ? "playing" : "paused";
@@ -720,14 +1190,16 @@
         if (!playerReady || !player.getVideoData) return;
         var data = player.getVideoData() || {};
         if (data.title) trackTitle.textContent = data.title;
-        trackAuthor.textContent = data.author || "";
+        if (data.author) trackAuthor.textContent = data.author;
 
-        var list = player.getPlaylist && player.getPlaylist();
-        var index = player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
-        if (list && list.length && index >= 0) {
-          counter.textContent = "Faixa " + (index + 1) + " de " + list.length;
+        if (current.sub.videoId) {
+          counter.textContent = "Mix contínuo";
         } else {
-          counter.textContent = "";
+          var list = player.getPlaylist && player.getPlaylist();
+          var index = player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
+          counter.textContent = (list && list.length && index >= 0)
+            ? "Faixa " + (index + 1) + " de " + list.length
+            : "";
         }
 
         if (data.video_id && data.video_id !== lastVideoId) {
@@ -741,7 +1213,7 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: data.title || CONFIG.nomeRadio,
           artist: data.author || CONFIG.nomeRadio,
-          album: CONFIG.nomePlaylist,
+          album: current.genero.genero + " › " + current.sub.nome,
           artwork: [{
             src: "https://i.ytimg.com/vi/" + data.video_id + "/hqdefault.jpg",
             sizes: "480x360",
@@ -754,11 +1226,11 @@
       setInterval(function () {
         if (!playerReady || !player.getDuration) return;
         var duration = player.getDuration() || 0;
-        var current = player.getCurrentTime ? player.getCurrentTime() : 0;
-        timeNow.textContent = formatTime(current);
+        var currentTime = player.getCurrentTime ? player.getCurrentTime() : 0;
+        timeNow.textContent = formatTime(currentTime);
         timeTotal.textContent = formatTime(duration);
         if (!seeking && duration > 0) {
-          seekInput.value = Math.round((current / duration) * 1000);
+          seekInput.value = Math.round((currentTime / duration) * 1000);
           paintRange(seekInput);
         }
         // O título pode chegar um pouco depois do play; mantém em dia
@@ -797,17 +1269,31 @@
       }
       btnPlay.addEventListener("click", togglePlay);
 
-      btnNext.addEventListener("click", function () {
-        if (playerReady) { setStatus("Carregando faixa…"); player.nextVideo(); }
-      });
-      btnPrev.addEventListener("click", function () {
-        if (playerReady) { setStatus("Carregando faixa…"); player.previousVideo(); }
-      });
+      /* Próxima/anterior: em playlist troca de faixa; em mix único
+         (vídeo longo) pula 10 minutos dentro do mix. */
+      function skip(direction) {
+        if (!playerReady) return;
+        if (current.sub.videoId) {
+          var duration = player.getDuration ? player.getDuration() : 0;
+          var now = player.getCurrentTime ? player.getCurrentTime() : 0;
+          var target = direction > 0
+            ? Math.min(now + 600, Math.max(duration - 5, 0))
+            : Math.max(now - 600, 0);
+          player.seekTo(target, true);
+          setStatus(direction > 0 ? "Pulando 10 min no mix…" : "Voltando 10 min no mix…");
+        } else {
+          setStatus("Carregando faixa…");
+          if (direction > 0) player.nextVideo();
+          else player.previousVideo();
+        }
+      }
+      btnNext.addEventListener("click", function () { skip(1); });
+      btnPrev.addEventListener("click", function () { skip(-1); });
 
       btnShuffle.addEventListener("click", function () {
         shuffleOn = !shuffleOn;
         btnShuffle.setAttribute("aria-pressed", String(shuffleOn));
-        if (playerReady) player.setShuffle(shuffleOn);
+        if (playerReady && !current.sub.videoId) player.setShuffle(shuffleOn);
         setStatus(shuffleOn ? "Embaralhar ligado" : "Embaralhar desligado");
       });
 
@@ -815,7 +1301,7 @@
         loopOn = !loopOn;
         btnLoop.setAttribute("aria-pressed", String(loopOn));
         if (playerReady) player.setLoop(loopOn);
-        setStatus(loopOn ? "Repetir playlist ligado" : "Repetir playlist desligado");
+        setStatus(loopOn ? "Repetir estação ligado" : "Repetir estação desligado");
       });
 
       /* ---------- Volume e mudo ---------- */
@@ -856,9 +1342,9 @@
           event.preventDefault();
           togglePlay();
         } else if (event.key === "ArrowRight") {
-          if (playerReady) player.nextVideo();
+          skip(1);
         } else if (event.key === "ArrowLeft") {
-          if (playerReady) player.previousVideo();
+          skip(-1);
         } else if (event.key === "ArrowUp") {
           event.preventDefault();
           applyVolume(volume + 5, false);
@@ -876,8 +1362,8 @@
         var handlers = {
           play: function () { if (playerReady) player.playVideo(); },
           pause: function () { if (playerReady) player.pauseVideo(); },
-          previoustrack: function () { if (playerReady) player.previousVideo(); },
-          nexttrack: function () { if (playerReady) player.nextVideo(); }
+          previoustrack: function () { skip(-1); },
+          nexttrack: function () { skip(1); }
         };
         Object.keys(handlers).forEach(function (action) {
           try { ms.setActionHandler(action, handlers[action]); } catch (e) { /* sem suporte */ }
