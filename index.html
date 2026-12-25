@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- Tema escuro fixo, como pedido -->
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Rádio Online — player de áudio com playlist do YouTube, controles personalizados e equalizador visual." />
+  <link rel="icon" href="data:," />
+  <title>Rádio Online</title>
+
+  <!-- Fontes (única dependência externa além da API do YouTube) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       RÁDIO ONLINE — folha de estilos
+       Página única, sem build: basta hospedar este index.html
+       (ex.: GitHub Pages) e ela funciona.
+       ============================================================ */
+    :root {
+      --bg: #080809;
+      --card: #121214;
+      --card-2: #17171a;
+      --line: #26262b;
+      --line-soft: #1e1e22;
+      --text: #f4f1ea;
+      --muted: #a19d94;
+      --faint: #6e6a62;
+      --red: #e10600;
+      --red-bright: #ff2e1f;
+      --red-dim: rgba(225, 6, 0, .14);
+      --radius: 28px;
+      --font-display: "Oswald", "Arial Narrow", sans-serif;
+      --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      background:
+        radial-gradient(900px 520px at 50% -10%, rgba(225, 6, 0, .10), transparent 62%),
+        radial-gradient(700px 500px at 85% 110%, rgba(225, 6, 0, .05), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      /* Espaço para a barra inferior do celular não cobrir o conteúdo */
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    }
+
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-height: 2.75rem; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--red-bright);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+    button:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* ---------- Palco: card centralizado na tela ---------- */
+    .stage {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px 40px;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Anéis concêntricos discretos atrás do card (ondas de rádio) */
+    .rings {
+      position: absolute; left: 50%; top: 50%;
+      width: 880px; height: 880px;
+      transform: translate(-50%, -54%);
+      border-radius: 50%;
+      border: 1px solid rgba(244, 241, 234, .045);
+      pointer-events: none;
+    }
+    .rings::before, .rings::after {
+      content: ""; position: absolute; inset: 110px;
+      border-radius: 50%; border: 1px solid rgba(244, 241, 234, .04);
+    }
+    .rings::after { inset: 230px; border-color: rgba(225, 6, 0, .07); }
+
+    /* ---------- Card principal do player ---------- */
+    .card {
+      position: relative;
+      width: min(560px, 100%);
+      background: linear-gradient(180deg, var(--card-2), var(--card) 46%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 26px 28px 24px;
+      box-shadow: 0 34px 80px rgba(0, 0, 0, .55), 0 4px 18px rgba(0, 0, 0, .4);
+    }
+
+    .card-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    /* Tag AO VIVO pulsante */
+    .live {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px 6px 10px;
+      border: 1px solid rgba(255, 46, 31, .45);
+      background: var(--red-dim);
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px; font-weight: 700; letter-spacing: .18em;
+      color: #ffb3ab;
+    }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--red-bright);
+      box-shadow: 0 0 0 0 rgba(255, 46, 31, .55);
+      animation: pulse 1.8s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(255, 46, 31, .55); }
+      70% { box-shadow: 0 0 0 9px rgba(255, 46, 31, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 46, 31, 0); }
+    }
+    .streaming {
+      font-family: var(--font-mono);
+      font-size: 11px; letter-spacing: .22em; color: var(--faint);
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 20px 0 4px;
+      font-family: var(--font-display);
+      font-size: clamp(40px, 9vw, 58px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: .01em;
+      text-transform: uppercase;
+    }
+    h1 .accent { color: var(--red-bright); }
+    .slogan { margin: 0; color: var(--muted); font-size: 15px; font-weight: 500; }
+
+    /* ---------- Painel visual: disco + equalizador ---------- */
+    .visual {
+      margin-top: 24px;
+      position: relative;
+      height: 190px;
+      border: 1px solid var(--line-soft);
+      border-radius: 20px;
+      background:
+        radial-gradient(340px 200px at 50% 115%, rgba(225, 6, 0, .16), transparent 65%),
+        #0c0c0e;
+      overflow: hidden;
+      display: grid; place-items: center;
+    }
+    .disc {
+      width: 132px; height: 132px; border-radius: 50%;
+      background:
+        radial-gradient(circle, #0c0c0e 0 13px, var(--red) 14px 30px, #1b1b1f 31px 44px, #101013 45px 58px, #1b1b1f 59px 66px);
+      border: 1px solid #2c2c32;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(244, 241, 234, .04);
+      position: relative;
+    }
+    /* Marca no disco para enxergar a rotação */
+    .disc::after {
+      content: ""; position: absolute; left: 50%; top: 9px;
+      width: 7px; height: 7px; margin-left: -3.5px;
+      border-radius: 50%; background: var(--text); opacity: .85;
+    }
+    .is-playing .disc { animation: spin 3.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Equalizador: barras animadas só quando tocando */
+    .eq {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: 74px;
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: 4px; padding: 0 22px;
+      pointer-events: none;
+    }
+    .eq span {
+      flex: 1 1 0; max-width: 9px; min-width: 3px;
+      height: 100%;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, var(--red-bright), rgba(225, 6, 0, .18));
+      transform-origin: bottom;
+      transform: scaleY(.07);
+      opacity: .9;
+    }
+    .is-playing .eq span { animation: bounce .9s ease-in-out infinite alternate; }
+    @keyframes bounce {
+      from { transform: scaleY(.08); }
+      to { transform: scaleY(var(--peak, .8)); }
+    }
+
+    /* ---------- Faixa atual ---------- */
+    .now { margin-top: 22px; }
+    .now-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
+    }
+    .now-label {
+      font-family: var(--font-mono);
+      font-size: 11px; letter-spacing: .22em; text-transform: uppercase;
+      color: var(--faint);
+    }
+    .counter {
+      font-family: var(--font-mono);
+      font-size: 11px; letter-spacing: .08em; color: var(--faint);
+      white-space: nowrap;
+    }
+    .track-title {
+      margin: 8px 0 2px;
+      font-size: 21px; font-weight: 800; line-height: 1.28;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; overflow-wrap: anywhere;
+      min-height: 54px;
+    }
+    .track-author { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 20px; }
+    .status {
+      margin: 8px 0 0;
+      font-size: 13px; font-weight: 600; color: var(--faint);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .status .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #55524b; flex: none;
+    }
+    .is-playing .status { color: #ffb3ab; }
+    .is-playing .status .dot { background: var(--red-bright); }
+
+    /* ---------- Progresso da faixa ---------- */
+    .progress { margin-top: 16px; }
+    .progress-times {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 11px; color: var(--faint);
+      margin-top: 2px;
+    }
+
+    /* Sliders (progresso e volume) */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 28px; margin: 0;
+      background: transparent; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px; border-radius: 999px;
+      background: linear-gradient(90deg, var(--red) var(--fill, 0%), #2b2b31 var(--fill, 0%));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 15px; height: 15px; margin-top: -5.5px;
+      border-radius: 50%; background: var(--text);
+      border: 2px solid #0c0c0e;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .55);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 4px; border-radius: 999px; background: #2b2b31;
+    }
+    input[type="range"]::-moz-range-progress {
+      height: 4px; border-radius: 999px; background: var(--red);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--text); border: 2px solid #0c0c0e;
+    }
+
+    /* ---------- Controles principais ---------- */
+    .controls {
+      margin-top: 10px;
+      display: flex; align-items: center; justify-content: center;
+      gap: clamp(10px, 4vw, 26px);
+    }
+    .btn {
+      display: grid; place-items: center;
+      width: 48px; height: 48px; border-radius: 50%;
+      color: var(--muted);
+      transition: color .15s ease, background .15s ease, transform .1s ease;
+    }
+    .btn:hover:not(:disabled) { color: var(--text); background: rgba(244, 241, 234, .06); }
+    .btn:active:not(:disabled) { transform: scale(.94); }
+    .btn svg { width: 22px; height: 22px; fill: currentColor; }
+    .btn.skip { width: 56px; height: 56px; color: var(--text); }
+    .btn.skip svg { width: 30px; height: 30px; }
+    /* Embaralhar / repetir ativos */
+    .btn.toggle[aria-pressed="true"] { color: var(--red-bright); background: var(--red-dim); }
+
+    .btn-play {
+      width: 82px; height: 82px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--red);
+      color: #fff;
+      box-shadow: 0 14px 34px rgba(225, 6, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .25);
+      transition: background .15s ease, transform .1s ease, box-shadow .15s ease;
+      flex: none;
+    }
+    .btn-play:hover:not(:disabled) { background: var(--red-bright); }
+    .btn-play:active:not(:disabled) { transform: scale(.95); }
+    .btn-play svg { width: 34px; height: 34px; fill: currentColor; }
+    .btn-play .icon-pause, .btn-play .icon-loading { display: none; }
+    .is-playing .btn-play .icon-play { display: none; }
+    .is-playing .btn-play .icon-pause { display: block; }
+    .is-loading .btn-play .icon-play,
+    .is-loading .btn-play .icon-pause { display: none; }
+    .is-loading .btn-play .icon-loading {
+      display: block;
+      animation: spin .8s linear infinite;
+    }
+
+    /* ---------- Volume ---------- */
+    .volume {
+      margin-top: 14px;
+      display: flex; align-items: center; gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .volume .btn { width: 44px; height: 44px; flex: none; }
+    .volume input[type="range"] { flex: 1; }
+    .volume-value {
+      font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+      width: 42px; text-align: right; flex: none;
+    }
+    .volume .icon-muted { display: none; }
+    .volume.is-muted .icon-sound { display: none; }
+    .volume.is-muted .icon-muted { display: block; }
+
+    /* ---------- Rodapé do card ---------- */
+    .card-foot {
+      margin-top: 14px;
+      display: flex; flex-wrap: wrap; gap: 6px 16px;
+      justify-content: space-between;
+      font-size: 12px; color: var(--faint); font-weight: 600;
+    }
+    .keys { font-family: var(--font-mono); font-size: 11px; letter-spacing: .02em; }
+    @media (hover: none) { .keys { display: none; } }
+
+    /* Player do YouTube: completamente invisível (1x1, opacidade 0),
+       fora do fluxo visual e sem capturar cliques. Sem display:none,
+       para o navegador não bloquear a reprodução do áudio. */
+    .yt-hidden {
+      position: fixed;
+      left: -10px; bottom: -10px;
+      width: 1px; height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .yt-hidden iframe { width: 1px; height: 1px; border: 0; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+
+    @media (max-width: 520px) {
+      .stage { padding: 16px 12px 28px; }
+      .card { padding: 22px 20px 20px; border-radius: 24px; }
+      .visual { height: 168px; }
+      .disc { width: 116px; height: 116px; }
+      .btn-play { width: 76px; height: 76px; }
+      .track-title { font-size: 19px; }
+    }
+
+    /* Respeita quem prefere menos movimento */
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot, .is-playing .disc, .is-playing .eq span,
+      .is-loading .btn-play .icon-loading { animation: none; }
+      .is-playing .eq span { transform: scaleY(.45); }
+      .btn, .btn-play { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="rings" aria-hidden="true"></div>
+
+    <section class="card is-loading" id="card" aria-label="Player da rádio">
+      <div class="card-top">
+        <span class="live"><span class="live-dot" aria-hidden="true"></span>AO VIVO</span>
+        <span class="streaming">Streaming · 24h</span>
+      </div>
+
+      <h1 id="radioName">Rádio <span class="accent">Online</span></h1>
+      <p class="slogan" id="radioSlogan">Old-school thrash metal, sem parar.</p>
+
+      <div class="visual" aria-hidden="true">
+        <div class="disc"></div>
+        <div class="eq" id="eq"></div>
+      </div>
+
+      <div class="now">
+        <div class="now-row">
+          <span class="now-label">Tocando agora</span>
+          <span class="counter" id="counter"></span>
+        </div>
+        <p class="track-title" id="trackTitle" aria-live="polite">Carregando a playlist…</p>
+        <p class="track-author" id="trackAuthor"></p>
+        <p class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Conectando ao player…</span></p>
+      </div>
+
+      <div class="progress">
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1"
+               aria-label="Posição da faixa" disabled />
+        <div class="progress-times">
+          <span id="timeNow">0:00</span>
+          <span id="timeTotal">0:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn toggle" id="btnShuffle" aria-pressed="false"
+                aria-label="Embaralhar playlist" title="Embaralhar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41ZM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5Zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13Z"/></svg>
+        </button>
+
+        <button type="button" class="btn skip" id="btnPrev" aria-label="Faixa anterior" title="Anterior (←)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5.5v13c0 .8-.9 1.3-1.6.9L9.6 13c-.6-.4-.6-1.4 0-1.8l8.8-6.6c.7-.5 1.6 0 1.6.9Z"/></svg>
+        </button>
+
+        <button type="button" class="btn-play" id="btnPlay" aria-label="Tocar" title="Tocar / pausar (Espaço)">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+          <svg class="icon-loading" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-2.4A6.6 6.6 0 1 1 12 5.4V3Z"/></svg>
+        </button>
+
+        <button type="button" class="btn skip" id="btnNext" aria-label="Próxima faixa" title="Próxima (→)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5.5v13c0 .8.9 1.3 1.6.9l8.8-6.4c.6-.4.6-1.4 0-1.8L5.6 4.6C4.9 4.1 4 4.6 4 5.5Z"/></svg>
+        </button>
+
+        <button type="button" class="btn toggle" id="btnLoop" aria-pressed="true"
+                aria-label="Repetir playlist" title="Repetir playlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5 21 6.5l-4 4V7.8H8.5A3.5 3.5 0 0 0 5 11.3v.9H3v-.9a5.5 5.5 0 0 1 5.5-5.5H17V2.5ZM7 21.5 3 17.5l4-4v2.7h8.5A3.5 3.5 0 0 0 19 12.7v-.9h2v.9a5.5 5.5 0 0 1-5.5 5.5H7v3.3Z"/></svg>
+        </button>
+      </div>
+
+      <div class="volume" id="volumeBox">
+        <button type="button" class="btn" id="btnMute" aria-pressed="false"
+                aria-label="Silenciar" title="Silenciar (M)">
+          <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm13.5 2.5a3.5 3.5 0 0 0-2-3.2v6.4a3.5 3.5 0 0 0 2-3.2Zm-2-7.6v2.1a5.5 5.5 0 0 1 0 10v2.1a7.5 7.5 0 0 0 0-14.2Z"/></svg>
+          <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Zm14.6 3 2-2-1.4-1.4-2 2-2-2L13.8 10.5l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2Z"/></svg>
+        </button>
+        <input type="range" id="volume" min="0" max="100" value="80" step="1" aria-label="Volume" />
+        <span class="volume-value" id="volumeValue">80%</span>
+      </div>
+
+      <div class="card-foot">
+        <span id="playlistName">Playlist: Old-School Thrash Metal</span>
+        <span class="keys">Espaço play/pause · ← → faixas · ↑ ↓ volume</span>
+      </div>
+    </section>
+
+    <!-- Player do YouTube oculto: só o áudio toca, o vídeo nunca aparece -->
+    <div class="yt-hidden" aria-hidden="true">
+      <div id="yt-player"></div>
+    </div>
+  </main>
+
+  <script>
+    /* ================================================================
+       CONFIG — edite aqui para personalizar a sua rádio
+       ================================================================
+       Trocar a playlist = editar 1 linha (PLAYLIST_ID abaixo).
+       Aceita o ID puro ou a URL completa da playlist colada.       */
+    var CONFIG = {
+      // Nome e slogan exibidos no card
+      nomeRadio: "Rádio Online",
+      slogan: "Old-school thrash metal, sem parar.",
+
+      // Playlist pública do YouTube que a rádio toca
+      // (ID puro ou URL completa, ex.: "https://www.youtube.com/playlist?list=PL...")
+      PLAYLIST_ID: "PLY9AQ6MtYEKKcxfI4Cup7QgygxzmnSl6A",
+      nomePlaylist: "Old-School Thrash Metal",
+
+      // Alternativa: lista de IDs de vídeos avulsos.
+      // Se preenchida, ela tem prioridade sobre a playlist acima.
+      // Exemplo: VIDEO_IDS: ["dQw4w9WgXcQ", "aqz-KE-bpKQ"],
+      VIDEO_IDS: [],
+
+      volumeInicial: 80,        // 0 a 100
+      embaralharAoIniciar: false,
+      repetirAoIniciar: true    // ao fim da playlist, volta ao começo
+    };
+    /* ================================================================ */
+
+    (function () {
+      "use strict";
+
+      /* ---------- Referências da interface ---------- */
+      var card = document.getElementById("card");
+      var btnPlay = document.getElementById("btnPlay");
+      var btnPrev = document.getElementById("btnPrev");
+      var btnNext = document.getElementById("btnNext");
+      var btnShuffle = document.getElementById("btnShuffle");
+      var btnLoop = document.getElementById("btnLoop");
+      var btnMute = document.getElementById("btnMute");
+      var volumeBox = document.getElementById("volumeBox");
+      var volumeInput = document.getElementById("volume");
+      var volumeValue = document.getElementById("volumeValue");
+      var seekInput = document.getElementById("seek");
+      var trackTitle = document.getElementById("trackTitle");
+      var trackAuthor = document.getElementById("trackAuthor");
+      var statusText = document.getElementById("statusText");
+      var counter = document.getElementById("counter");
+      var timeNow = document.getElementById("timeNow");
+      var timeTotal = document.getElementById("timeTotal");
+
+      /* Aplica nome/slogan/playlist do CONFIG na tela */
+      document.title = CONFIG.nomeRadio;
+      document.getElementById("radioSlogan").textContent = CONFIG.slogan;
+      document.getElementById("playlistName").textContent =
+        "Playlist: " + CONFIG.nomePlaylist;
+      (function renderName() {
+        var parts = CONFIG.nomeRadio.trim().split(/\s+/);
+        var h1 = document.getElementById("radioName");
+        if (parts.length > 1) {
+          var last = parts.pop();
+          h1.textContent = parts.join(" ") + " ";
+          var span = document.createElement("span");
+          span.className = "accent";
+          span.textContent = last;
+          h1.appendChild(span);
+        } else {
+          h1.textContent = CONFIG.nomeRadio;
+        }
+      })();
+
+      /* ---------- Equalizador visual (barras geradas) ---------- */
+      var eq = document.getElementById("eq");
+      var BAR_COUNT = 36;
+      for (var i = 0; i < BAR_COUNT; i++) {
+        var bar = document.createElement("span");
+        // Alturas e ritmos variados para o movimento parecer orgânico
+        var centerBoost = 1 - Math.abs(i - BAR_COUNT / 2) / (BAR_COUNT / 2);
+        var peak = 0.35 + centerBoost * 0.45 + Math.random() * 0.25;
+        bar.style.setProperty("--peak", Math.min(peak, 1).toFixed(2));
+        bar.style.animationDuration = (0.55 + Math.random() * 0.75).toFixed(2) + "s";
+        bar.style.animationDelay = (-Math.random() * 0.9).toFixed(2) + "s";
+        eq.appendChild(bar);
+      }
+
+      /* ---------- Estado ---------- */
+      var player = null;          // instância do YT.Player
+      var apiReady = false;       // API do YouTube carregada
+      var playerReady = false;    // player pronto para comandos
+      var isPlaying = false;
+      var wantPlay = false;       // usuário apertou play antes de ficar pronto
+      var shuffleOn = !!CONFIG.embaralharAoIniciar;
+      var loopOn = !!CONFIG.repetirAoIniciar;
+      var volume = clamp(CONFIG.volumeInicial, 0, 100);
+      var volumeBeforeMute = volume;
+      var muted = false;
+      var consecutiveErrors = 0;  // pulos seguidos por faixa indisponível
+      var MAX_SKIPS = 6;          // trava de segurança contra loop de erros
+      var seeking = false;
+      var lastVideoId = "";
+
+      btnShuffle.setAttribute("aria-pressed", String(shuffleOn));
+      btnLoop.setAttribute("aria-pressed", String(loopOn));
+      volumeInput.value = volume;
+      paintRange(volumeInput);
+      volumeValue.textContent = volume + "%";
+
+      function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+      function setStatus(text) { statusText.textContent = text; }
+
+      function paintRange(input) {
+        var pct = ((input.value - input.min) / (input.max - input.min)) * 100;
+        input.style.setProperty("--fill", pct + "%");
+      }
+
+      function formatTime(seconds) {
+        if (!isFinite(seconds) || seconds < 0) return "0:00";
+        var m = Math.floor(seconds / 60);
+        var s = Math.floor(seconds % 60);
+        return m + ":" + (s < 10 ? "0" : "") + s;
+      }
+
+      /* Extrai o ID da playlist de um ID puro ou de uma URL completa */
+      function parsePlaylistId(value) {
+        if (!value) return "";
+        var match = String(value).match(/[?&]list=([^&#]+)/);
+        return match ? decodeURIComponent(match[1]) : String(value).trim();
+      }
+
+      /* ---------- Carrega a YouTube IFrame Player API ---------- */
+      var apiTimer = null;
+      function loadApi() {
+        if (apiReady || document.getElementById("yt-api-script")) return;
+        var tag = document.createElement("script");
+        tag.id = "yt-api-script";
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(tag);
+        // Se a API não responder, avisa em vez de girar para sempre
+        apiTimer = setTimeout(function () {
+          if (!playerReady) {
+            card.classList.remove("is-loading");
+            setStatus("Não foi possível carregar o player. Verifique a conexão e aperte play para tentar de novo.");
+            trackTitle.textContent = "Player indisponível no momento";
+          }
+        }, 15000);
+      }
+
+      /* A API chama esta função global quando termina de carregar */
+      window.onYouTubeIframeAPIReady = function () {
+        apiReady = true;
+        createPlayer();
+      };
+
+      function createPlayer() {
+        if (player) return;
+        player = new YT.Player("yt-player", {
+          width: "1",
+          height: "1",
+          // Host sem cookies de rastreamento (compatível com a API)
+          host: "https://www.youtube-nocookie.com",
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0
+          },
+          events: {
+            onReady: onPlayerReady,
+            onStateChange: onStateChange,
+            onError: onPlayerError
+          }
+        });
+      }
+
+      function onPlayerReady() {
+        playerReady = true;
+        clearTimeout(apiTimer);
+        player.setVolume(volume);
+        if (muted) player.mute();
+
+        // VIDEO_IDS tem prioridade; senão, toca a playlist do CONFIG
+        if (CONFIG.VIDEO_IDS && CONFIG.VIDEO_IDS.length) {
+          player.cuePlaylist(CONFIG.VIDEO_IDS, 0, 0);
+        } else {
+          player.cuePlaylist({
+            listType: "playlist",
+            list: parsePlaylistId(CONFIG.PLAYLIST_ID),
+            index: 0,
+            startSeconds: 0
+          });
+        }
+        player.setLoop(loopOn);
+
+        btnPrev.disabled = false;
+        btnNext.disabled = false;
+        seekInput.disabled = false;
+        card.classList.remove("is-loading");
+        setStatus("Pronto — aperte o play");
+        if (trackTitle.textContent.indexOf("Carregando") === 0 ||
+            trackTitle.textContent.indexOf("Player indisponível") === 0) {
+          trackTitle.textContent = CONFIG.nomePlaylist;
+          trackAuthor.textContent = "Aperte o play para começar";
+        }
+        if (wantPlay) { wantPlay = false; player.playVideo(); }
+      }
+
+      function onStateChange(event) {
+        var S = YT.PlayerState;
+        if (event.data === S.PLAYING) {
+          consecutiveErrors = 0;
+          setPlaying(true);
+          setStatus("Tocando agora");
+          // O embaralhar só pega depois que a playlist está tocando
+          if (shuffleOn) player.setShuffle(true);
+          refreshTrackInfo();
+        } else if (event.data === S.PAUSED) {
+          setPlaying(false);
+          setStatus("Pausado");
+        } else if (event.data === S.BUFFERING) {
+          card.classList.add("is-loading");
+          setStatus("Carregando faixa…");
+        } else if (event.data === S.CUED) {
+          card.classList.remove("is-loading");
+          refreshTrackInfo();
+        } else if (event.data === S.ENDED) {
+          setPlaying(false);
+          setStatus(loopOn ? "Recomeçando a playlist…" : "Fim da playlist");
+        }
+        if (event.data !== S.BUFFERING) card.classList.remove("is-loading");
+      }
+
+      /* Faixa indisponível/privada/bloqueada: pula sozinha para a próxima,
+         com limite de pulos seguidos para não travar em loop infinito. */
+      function onPlayerError() {
+        consecutiveErrors++;
+        if (consecutiveErrors > MAX_SKIPS) {
+          setPlaying(false);
+          card.classList.remove("is-loading");
+          setStatus("Várias faixas estão indisponíveis. Confira a playlist no CONFIG.");
+          trackTitle.textContent = "Não foi possível tocar esta playlist";
+          trackAuthor.textContent = "";
+          return;
+        }
+        setStatus("Faixa indisponível — pulando para a próxima…");
+        setTimeout(function () {
+          if (playerReady) player.nextVideo();
+        }, 700);
+      }
+
+      function setPlaying(playing) {
+        isPlaying = playing;
+        card.classList.toggle("is-playing", playing);
+        btnPlay.setAttribute("aria-label", playing ? "Pausar" : "Tocar");
+        if ("mediaSession" in navigator) {
+          navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+        }
+      }
+
+      /* Título, autor, contador e Media Session a partir do player */
+      function refreshTrackInfo() {
+        if (!playerReady || !player.getVideoData) return;
+        var data = player.getVideoData() || {};
+        if (data.title) trackTitle.textContent = data.title;
+        trackAuthor.textContent = data.author || "";
+
+        var list = player.getPlaylist && player.getPlaylist();
+        var index = player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
+        if (list && list.length && index >= 0) {
+          counter.textContent = "Faixa " + (index + 1) + " de " + list.length;
+        } else {
+          counter.textContent = "";
+        }
+
+        if (data.video_id && data.video_id !== lastVideoId) {
+          lastVideoId = data.video_id;
+          updateMediaSession(data);
+        }
+      }
+
+      function updateMediaSession(data) {
+        if (!("mediaSession" in navigator) || !window.MediaMetadata) return;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: data.title || CONFIG.nomeRadio,
+          artist: data.author || CONFIG.nomeRadio,
+          album: CONFIG.nomePlaylist,
+          artwork: [{
+            src: "https://i.ytimg.com/vi/" + data.video_id + "/hqdefault.jpg",
+            sizes: "480x360",
+            type: "image/jpeg"
+          }]
+        });
+      }
+
+      /* ---------- Progresso (atualiza 2x por segundo) ---------- */
+      setInterval(function () {
+        if (!playerReady || !player.getDuration) return;
+        var duration = player.getDuration() || 0;
+        var current = player.getCurrentTime ? player.getCurrentTime() : 0;
+        timeNow.textContent = formatTime(current);
+        timeTotal.textContent = formatTime(duration);
+        if (!seeking && duration > 0) {
+          seekInput.value = Math.round((current / duration) * 1000);
+          paintRange(seekInput);
+        }
+        // O título pode chegar um pouco depois do play; mantém em dia
+        if (isPlaying) refreshTrackInfo();
+      }, 500);
+
+      seekInput.addEventListener("pointerdown", function () { seeking = true; });
+      seekInput.addEventListener("input", function () {
+        seeking = true;
+        paintRange(seekInput);
+        if (playerReady && player.getDuration) {
+          timeNow.textContent = formatTime((seekInput.value / 1000) * (player.getDuration() || 0));
+        }
+      });
+      seekInput.addEventListener("change", function () {
+        seeking = false;
+        if (playerReady && player.getDuration) {
+          player.seekTo((seekInput.value / 1000) * (player.getDuration() || 0), true);
+        }
+      });
+
+      /* ---------- Controles ---------- */
+      function togglePlay() {
+        if (!playerReady) {
+          // Ainda carregando (ou falhou): registra a intenção e tenta de novo
+          wantPlay = true;
+          card.classList.add("is-loading");
+          setStatus("Conectando ao player…");
+          var old = document.getElementById("yt-api-script");
+          if (old && !apiReady) old.remove();
+          loadApi();
+          return;
+        }
+        if (isPlaying) player.pauseVideo();
+        else player.playVideo();
+      }
+      btnPlay.addEventListener("click", togglePlay);
+
+      btnNext.addEventListener("click", function () {
+        if (playerReady) { setStatus("Carregando faixa…"); player.nextVideo(); }
+      });
+      btnPrev.addEventListener("click", function () {
+        if (playerReady) { setStatus("Carregando faixa…"); player.previousVideo(); }
+      });
+
+      btnShuffle.addEventListener("click", function () {
+        shuffleOn = !shuffleOn;
+        btnShuffle.setAttribute("aria-pressed", String(shuffleOn));
+        if (playerReady) player.setShuffle(shuffleOn);
+        setStatus(shuffleOn ? "Embaralhar ligado" : "Embaralhar desligado");
+      });
+
+      btnLoop.addEventListener("click", function () {
+        loopOn = !loopOn;
+        btnLoop.setAttribute("aria-pressed", String(loopOn));
+        if (playerReady) player.setLoop(loopOn);
+        setStatus(loopOn ? "Repetir playlist ligado" : "Repetir playlist desligado");
+      });
+
+      /* ---------- Volume e mudo ---------- */
+      function applyVolume(value, fromSlider) {
+        volume = clamp(Math.round(value), 0, 100);
+        if (!fromSlider) volumeInput.value = volume;
+        paintRange(volumeInput);
+        volumeValue.textContent = volume + "%";
+        if (volume > 0 && muted) setMuted(false);
+        if (playerReady) player.setVolume(volume);
+      }
+      volumeInput.addEventListener("input", function () {
+        applyVolume(Number(volumeInput.value), true);
+      });
+
+      function setMuted(next) {
+        muted = next;
+        volumeBox.classList.toggle("is-muted", muted);
+        btnMute.setAttribute("aria-pressed", String(muted));
+        btnMute.setAttribute("aria-label", muted ? "Ativar som" : "Silenciar");
+        if (playerReady) {
+          if (muted) player.mute(); else player.unMute();
+        }
+      }
+      btnMute.addEventListener("click", function () {
+        if (!muted) volumeBeforeMute = volume || volumeBeforeMute;
+        setMuted(!muted);
+        if (!muted && volume === 0) applyVolume(volumeBeforeMute || 80, false);
+      });
+
+      /* ---------- Atalhos de teclado ---------- */
+      document.addEventListener("keydown", function (event) {
+        var target = event.target;
+        var tag = target && target.tagName;
+        // Não rouba teclas de sliders/botões focados (espaço e setas são deles)
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (event.code === "Space" && tag !== "BUTTON") {
+          event.preventDefault();
+          togglePlay();
+        } else if (event.key === "ArrowRight") {
+          if (playerReady) player.nextVideo();
+        } else if (event.key === "ArrowLeft") {
+          if (playerReady) player.previousVideo();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          applyVolume(volume + 5, false);
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          applyVolume(volume - 5, false);
+        } else if (event.key === "m" || event.key === "M") {
+          btnMute.click();
+        }
+      });
+
+      /* ---------- Media Session: controles na tela de bloqueio ---------- */
+      if ("mediaSession" in navigator) {
+        var ms = navigator.mediaSession;
+        var handlers = {
+          play: function () { if (playerReady) player.playVideo(); },
+          pause: function () { if (playerReady) player.pauseVideo(); },
+          previoustrack: function () { if (playerReady) player.previousVideo(); },
+          nexttrack: function () { if (playerReady) player.nextVideo(); }
+        };
+        Object.keys(handlers).forEach(function (action) {
+          try { ms.setActionHandler(action, handlers[action]); } catch (e) { /* sem suporte */ }
+        });
+      }
+
+      loadApi();
+    })();
+  </script>
+</body>
+</html>
