@@ -384,7 +384,16 @@
     .tree-head h2 .accent { color: var(--red-bright); }
     .tree-hint { margin: 0; color: var(--faint); font-size: 13px; font-weight: 600; }
 
-    .tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; transition: opacity .3s ease; }
+    /* Conectando: árvore travada até o primeiro player ficar pronto
+       (onReady) — sintonizar antes disso fazia o player restaurar a
+       playlist da visita anterior. Opacidade reduzida + cursor de
+       espera deixam claro que é só aguardar alguns instantes. */
+    .tree-panel.is-connecting .tree { opacity: .45; }
+    .tree-panel.is-connecting .tree-hint { color: #ffb3ab; }
+    .tree-panel.is-connecting .genre-btn,
+    .tree-panel.is-connecting .sub-btn,
+    .tree-panel.is-connecting button:disabled { opacity: 1; cursor: wait; }
     .genre {
       border: 1px solid var(--line-soft);
       border-radius: 18px;
@@ -589,7 +598,7 @@
       body.is-playing .mini-eq i,
       .is-loading .btn-play .icon-loading { animation: none; }
       .is-playing .eq span { transform: scaleY(.45); }
-      .branch, .chevron, .btn, .btn-play, .sub-btn, .genre { transition: none; }
+      .branch, .chevron, .btn, .btn-play, .sub-btn, .genre, .tree { transition: none; }
     }
   </style>
 </head>
@@ -625,7 +634,7 @@
           </div>
           <p class="track-title" id="trackTitle" aria-live="polite">Carregando a estação…</p>
           <p class="track-author" id="trackAuthor"></p>
-          <p class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Conectando ao player…</span></p>
+          <p class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Conectando ao player — as estações liberam em instantes…</span></p>
         </div>
 
         <div class="progress">
@@ -680,10 +689,10 @@
       </section>
 
       <!-- ================= ÁRVORE DE GÊNEROS ================= -->
-      <section class="tree-panel" aria-label="Estações por gênero">
+      <section class="tree-panel is-connecting" id="treePanel" aria-label="Estações por gênero" aria-busy="true">
         <div class="tree-head">
           <h2>Estações <span class="accent">·</span> Gêneros</h2>
-          <p class="tree-hint">Toque num gênero para ramificar os subgêneros</p>
+          <p class="tree-hint" id="treeHint">Conectando… aguarde para trocar de estação</p>
         </div>
         <!-- A árvore é montada pelo JavaScript a partir de ESTACOES -->
         <ul class="tree" id="tree"></ul>
@@ -790,6 +799,8 @@
       var tunedValue = document.getElementById("tunedValue");
       var playlistName = document.getElementById("playlistName");
       var treeEl = document.getElementById("tree");
+      var treePanel = document.getElementById("treePanel");
+      var treeHint = document.getElementById("treeHint");
 
       /* ---------- Estação atual (gênero + subgênero) ---------- */
       function findStation(genero, subgenero) {
@@ -906,6 +917,7 @@
           sbtn.appendChild(text);
           sbtn.appendChild(miniEq);
           sbtn.addEventListener("click", function () {
+            if (!treeEnabled) return; // conectando: aguarda o 1º onReady
             tuneStation(genero, sub);
           });
           sli.appendChild(sbtn);
@@ -919,6 +931,7 @@
         treeEl.appendChild(li);
 
         btn.addEventListener("click", function () {
+          if (!treeEnabled) return; // conectando: aguarda o 1º onReady
           // Um ramo aberto por vez; clicar no aberto fecha
           openGenre = (openGenre === genero) ? null : genero;
           paintTree();
@@ -935,6 +948,8 @@
           entry.li.classList.toggle("open", isOpen);
           entry.li.classList.toggle("has-active", hasActive);
           entry.btn.setAttribute("aria-expanded", String(isOpen));
+          entry.btn.disabled = !treeEnabled;
+          entry.btn.setAttribute("aria-disabled", String(!treeEnabled));
           // Ramo fechado sai do teclado e do leitor de tela
           entry.branch.inert = !isOpen;
           entry.branch.setAttribute("aria-hidden", String(!isOpen));
@@ -945,7 +960,8 @@
           entry.subBtns.forEach(function (sb) {
             var active = hasActive && current.sub === sb.sub;
             sb.btn.setAttribute("aria-pressed", String(active));
-            sb.btn.disabled = !isOpen;
+            sb.btn.disabled = !isOpen || !treeEnabled;
+            sb.btn.setAttribute("aria-disabled", String(!isOpen || !treeEnabled));
             sb.li.classList.toggle("is-active", active);
           });
         });
@@ -983,6 +999,8 @@
       var pendingGeneration = 0;  // geração do player em criação
       var apiReady = false;       // API do YouTube carregada
       var playerReady = false;    // player adotado pronto para comandos
+      var firstPlayerReady = false; // 1º onReady já aconteceu nesta visita
+      var treeEnabled = false;    // árvore liberada só após o 1º onReady
       var playerFailed = false;   // criação atual não ficou pronta (play tenta de novo)
       var creationError = false;  // erro de faixa chegou antes do onReady
       var isPlaying = false;
@@ -1014,12 +1032,28 @@
       var seeking = false;
       var lastVideoId = "";
 
+      /* Trava/libera a árvore de estações. Nasce travada ("conectando…")
+         e só libera no primeiro onReady: sintonizar nos primeiros
+         instantes, antes do player inicial ficar pronto, fazia o
+         player restaurar a playlist da visita anterior apesar do
+         vigia. Depois de liberada, troca pausada/tocando funciona
+         sempre — inclusive durante as recriações seguintes. */
+      function setTreeEnabled(enabled) {
+        treeEnabled = enabled;
+        treePanel.classList.toggle("is-connecting", !enabled);
+        treePanel.setAttribute("aria-busy", String(!enabled));
+        treeHint.textContent = enabled
+          ? "Toque num gênero para ramificar os subgêneros"
+          : "Conectando… aguarde para trocar de estação";
+        paintTree();
+      }
+
       btnShuffle.setAttribute("aria-pressed", String(shuffleOn));
       btnLoop.setAttribute("aria-pressed", String(loopOn));
       volumeInput.value = volume;
       paintRange(volumeInput);
       volumeValue.textContent = volume + "%";
-      paintTree();
+      setTreeEnabled(false);
       paintStationPlaceholder();
 
       function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
@@ -1080,7 +1114,9 @@
         timeNow.textContent = "0:00";
         timeTotal.textContent = "0:00";
         setPlaying(false);
-        setStatus("Sintonizando " + current.genero.genero + " › " + current.sub.nome + "…");
+        setStatus(firstPlayerReady
+          ? "Sintonizando " + current.genero.genero + " › " + current.sub.nome + "…"
+          : "Conectando ao player — as estações liberam em instantes…");
         card.classList.add("is-loading");
         setStationControlsEnabled(false);
       }
@@ -1243,7 +1279,9 @@
           creating = false;
           playerFailed = true;
           card.classList.remove("is-loading");
-          setStatus("Não foi possível carregar a estação. Aperte o play para tentar de novo ou escolha outro subgênero.");
+          setStatus(firstPlayerReady
+            ? "Não foi possível carregar a estação. Aperte o play para tentar de novo ou escolha outro subgênero."
+            : "Não foi possível conectar ao player. Aperte o play para tentar de novo.");
         }, 15000);
       }
 
@@ -1317,6 +1355,11 @@
         player = instance;
         pendingPlayer = null;
         playerReady = true;
+        if (!firstPlayerReady) {
+          // Primeiro player pronto: libera a árvore de estações
+          firstPlayerReady = true;
+          setTreeEnabled(true);
+        }
         playerFailed = false;
         currentAutoplay = autoplayUsed;
         instance.setVolume(volume);
@@ -2065,6 +2108,8 @@
         destroyInstance(player);
         player = null;
         playerReady = false;
+        firstPlayerReady = false;
+        setTreeEnabled(false);
         paintTuningUi();
         if (apiReady) {
           createPlayerForCurrentStation(false);
